@@ -1,5 +1,3 @@
-import type { User } from "@supabase/supabase-js";
-
 const destinations = new Set([
   "/dashboard", "/catalog-generator", "/shipping-optimizer",
   "/ai-images", "/product-details", "/coming-soon",
@@ -10,17 +8,8 @@ export function authDestination(value: unknown, production = process.env.NODE_EN
   return typeof value === "string" && destinations.has(value) ? value : "/dashboard";
 }
 
-export function needsMobileVerification(user: User) {
-  // Older password accounts retain access even after Supabase links a Google identity.
-  const providers = user.identities?.map(({ provider }) => provider);
-  const googleOnly = providers?.length
-    ? providers.includes("google") && !providers.includes("email")
-    : user.app_metadata.provider === "google";
-  return googleOnly && !(user.phone && user.phone_confirmed_at);
-}
-
-export function mobileOnboardingPath(next: unknown) {
-  return "/auth/mobile?next=" + encodeURIComponent(authDestination(next));
+export function authStepPath(step: "verify" | "profile", next: unknown) {
+  return "/auth/" + step + "?next=" + encodeURIComponent(authDestination(next));
 }
 
 export function normalizePhone(value: unknown) {
@@ -33,4 +22,20 @@ export function normalizeContactEmail(value: unknown) {
   if (typeof value !== "string") return null;
   const email = value.trim().toLowerCase();
   return email.length <= 254 && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) ? email : null;
+}
+
+export function normalizeFullName(value: unknown) {
+  if (typeof value !== "string" || /[\x00-\x1f\x7f]/.test(value)) return null;
+  const name = value.trim().replace(/\s+/g, " ");
+  return name.length >= 2 && name.length <= 100 ? name : null;
+}
+
+export function validNewPassword(password: unknown, confirmation: unknown): password is string {
+  return typeof password === "string" && password.length >= 8 &&
+    new TextEncoder().encode(password).length <= 72 && password === confirmation;
+}
+
+export function maskEmail(email: string) {
+  const [local, domain] = email.split("@");
+  return local.slice(0, 1) + "•••@" + domain.slice(0, 1) + "•••" + domain.slice(domain.lastIndexOf("."));
 }

@@ -8,6 +8,7 @@ export const metadata: Metadata = {
 };
 
 export default async function LoginPage({ searchParams }: PageProps<"/login">) {
-  const { next, error } = await searchParams;
-  return <AuthForm mode="login" next={authDestination(next)} initialError={typeof error === "string" ? error : undefined} />;
+  const { next, error, reset } = await searchParams;
+  return <AuthForm mode="login" next={authDestination(next)} initialError={error === "google" ? "Google sign-in couldn’t be completed. Please try again." : error === "confirmation" ? "Sign in or request a new email verification code." : undefined}
+    initialMessage={reset === "success" ? "Password updated. Sign in with your new password." : undefined} />;
 }

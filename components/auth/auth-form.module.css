@@ -77,3 +77,13 @@
 .divider::before, .divider::after { content: ""; flex: 1; height: 1px; background: var(--border); }
 .alternative { margin-top: 16px; text-align: center; font-size: 13px; color: var(--auth-copy); }
 .alternative a { color: var(--auth-link); font-weight: 700; }
+
+.field legend { margin-bottom: 5px; font-weight: 700; }
+.codeGrid { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: clamp(4px, 1.5vw, 8px); min-width: 0; }
+.codeGrid input { padding: 3px; text-align: center; font-size: 19px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.passwordField { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 7px; }
+.passwordField button, .forgot { color: var(--auth-link); font-size: 12px; font-weight: 700; }
+.passwordField button { min-height: 42px; padding-inline: 4px; }
+.passwordField button:hover, .forgot:hover { text-decoration: underline; }
+.forgot { justify-self: end; }
+.codeActions > a { display: inline-flex; align-items: center; }

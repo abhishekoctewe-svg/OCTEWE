@@ -1,20 +1,20 @@
 "use client";
 
-import { type FormEvent, useEffect, useRef, useState } from "react";
+import { type ClipboardEvent, type FormEvent, useEffect, useRef, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import ThemeSwitcher from "@/components/theme-switcher";
 import { authDestination } from "@/lib/auth-flow";
 import styles from "./auth-form.module.css";
 
-type Mode = "login" | "signup" | "onboarding";
+type Mode = "login" | "signup" | "forgot" | "verify" | "reset" | "profile" | "expired";
 type SessionResponse = {
   error?: string;
   message?: string;
   next?: string;
   authorizationUrl?: string;
   retryAfter?: number;
-  expired?: boolean;
+  delivery?: "unavailable" | "wait" | "requested";
 };
 
 async function sessionRequest(payload: object): Promise<SessionResponse> {
@@ -112,55 +112,100 @@ function SecurityCheck({ onToken, reset }: { onToken: (value: string) => void; r
   return <div><div ref={root} />{failed && <p className={styles.help} role="status">The security check couldn’t load. Reload the page to try again.</p>}</div>;
 }
 
-export default function AuthForm({ mode, next = authDestination(undefined), initialError }: { mode: Mode; next?: string; initialError?: string }) {
-  const [method, setMethod] = useState<"mobile" | "password">(initialError === "confirmation" ? "password" : "mobile");
-  const [phone, setPhone] = useState("");
-  const [email, setEmail] = useState("");
-  const [code, setCode] = useState("");
-  const [sent, setSent] = useState(false);
+const copy: Record<Mode, { title: string; description: string; button: string }> = {
+  login: { title: "Sign in to Octewe", description: "Use your email and password, then verify a code sent to your inbox.", button: "Sign in" },
+  signup: { title: "Create your account", description: "Enter your details. We’ll send a code to confirm your email.", button: "Create account" },
+  forgot: { title: "Reset your password", description: "Enter your email to request a password reset code.", button: "Send reset code" },
+  verify: { title: "Check your email", description: "Enter the six-digit code sent to", button: "Verify code" },
+  reset: { title: "Set a new password", description: "Choose a new password for your Octewe account.", button: "Update password" },
+  profile: { title: "Complete your profile", description: "Add your name and a contact number to finish setting up your Google account.", button: "Save and continue" },
+  expired: { title: "Verify your email", description: "Start a new sign-in to request a verification code for this session.", button: "" },
+};
+
+const actions = { login: "password", signup: "signup", forgot: "forgot", verify: "verify", reset: "reset", profile: "profile", expired: "" };
+
+function CodeInputs({ digits, onDigits }: { digits: string[]; onDigits: (digits: string[]) => void }) {
+  const inputs = useRef<(HTMLInputElement | null)[]>([]);
+  useEffect(() => { inputs.current[0]?.focus(); }, []);
+
+  function change(index: number, raw: string) {
+    const value = raw.replace(/\D/g, "");
+    const next = [...digits];
+    const target = value.length === 6 ? 0 : index;
+    if (!value) next[index] = "";
+    else value.slice(0, 6 - target).split("").forEach((digit, offset) => { next[target + offset] = digit; });
+    onDigits(next);
+    if (value) inputs.current[Math.min(target + value.length, 5)]?.focus();
+  }
+
+  function paste(index: number, event: ClipboardEvent<HTMLInputElement>) {
+    event.preventDefault();
+    change(index, event.clipboardData.getData("text"));
+  }
+
+  return <fieldset className={styles.field}>
+    <legend>Verification code</legend>
+    <div className={styles.codeGrid}>
+      {digits.map((digit, index) => <input key={index} ref={(node) => { inputs.current[index] = node; }}
+        value={digit} aria-label={`Digit ${index + 1} of 6`} type="text" inputMode="numeric"
+        autoComplete={index === 0 ? "one-time-code" : "off"} onFocus={(event) => event.target.select()}
+        onChange={(event) => change(index, event.target.value)} onPaste={(event) => paste(index, event)}
+        onKeyDown={(event) => {
+          if (event.key === "Backspace" && !digit && index > 0) inputs.current[index - 1]?.focus();
+          if (event.key === "ArrowLeft" && index > 0) inputs.current[index - 1]?.focus();
+          if (event.key === "ArrowRight" && index < 5) inputs.current[index + 1]?.focus();
+        }} />)}
+    </div>
+  </fieldset>;
+}
+
+function GoogleIcon() {
+  return <svg width="18" height="18" viewBox="0 0 48 48" aria-hidden="true">
+    <path fill="#4285f4" d="M46 24.5c0-1.6-.1-3.1-.4-4.5H24v8.5h12.3a10.5 10.5 0 0 1-4.6 6.9V41H39c4.3-3.9 7-9.7 7-16.5Z" />
+    <path fill="#34a853" d="M24 47c6.2 0 11.4-2 15-6l-7.3-5.6a13.9 13.9 0 0 1-20.6-7.3H3.5v5.8A23 23 0 0 0 24 47Z" />
+    <path fill="#fbbc05" d="M11.1 28.1a13.8 13.8 0 0 1 0-8.2v-5.8H3.5a23 23 0 0 0 0 19.8l7.6-5.8Z" />
+    <path fill="#ea4335" d="M24 10.8c3.4 0 6.4 1.2 8.8 3.4l6.5-6.5A22 22 0 0 0 24 1 23 23 0 0 0 3.5 14.1l7.6 5.8a13.7 13.7 0 0 1 12.9-9.1Z" />
+  </svg>;
+}
+
+export default function AuthForm({ mode, next = authDestination(undefined), initialError, initialMessage, initialName, maskedEmail, verificationPurpose, retrySeconds = 0 }: {
+  mode: Mode;
+  next?: string;
+  initialError?: string;
+  initialMessage?: string;
+  initialName?: string;
+  maskedEmail?: string;
+  verificationPurpose?: string;
+  retrySeconds?: number;
+}) {
+  const [digits, setDigits] = useState(Array<string>(6).fill(""));
+  const [visible, setVisible] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [deadline, setDeadline] = useState(0);
-  const [clock, setClock] = useState(0);
-  const [message, setMessage] = useState("");
+  const [retry, setRetry] = useState(retrySeconds);
+  const [message, setMessage] = useState(initialMessage || "");
+  const [error, setError] = useState(initialError || "");
   const [captchaToken, setCaptchaToken] = useState("");
   const [captchaReset, setCaptchaReset] = useState(0);
-  const [error, setError] = useState(initialError === "confirmation"
-    ? "That confirmation link couldn’t be verified. You can request a fresh one below."
-    : initialError === "google" ? "Google sign-in couldn’t be completed. Please try again." : "");
   const inFlight = useRef(false);
-  const otpInput = useRef<HTMLInputElement>(null);
-  const onboarding = mode === "onboarding";
-  const isSignup = mode === "signup";
-  const password = method === "password";
-  const retry = Math.max(0, Math.ceil((deadline - clock) / 1000));
-  const requiresCaptcha = !!captchaSiteKey && (!onboarding || sent);
+  const source = copy[mode];
+  const login = mode === "login";
+  const signup = mode === "signup";
+  const verify = mode === "verify";
+  const contactFields = signup || mode === "profile";
+  const confirmPassword = signup || mode === "reset";
+  const captcha = !!captchaSiteKey && (login || signup || mode === "forgot" ||
+    (verify && (verificationPurpose === "signup" || verificationPurpose === "recovery")));
 
   useEffect(() => {
-    if (!deadline) return;
-    const timer = window.setInterval(() => {
-      const now = Date.now();
-      setClock(now);
-      if (now >= deadline) window.clearInterval(timer);
-    }, 1000);
-    return () => window.clearInterval(timer);
-  }, [deadline]);
-
-  useEffect(() => {
-    if (sent) otpInput.current?.focus();
-  }, [sent]);
-
-  function resetForm() {
-    setSent(false);
-    setCode("");
-    setDeadline(0);
-    setMessage("");
-    setError("");
-  }
+    if (!retry) return;
+    const timer = window.setTimeout(() => setRetry(retry - 1), 1000);
+    return () => window.clearTimeout(timer);
+  }, [retry]);
 
   async function run(action: string, fields: object = {}) {
     if (inFlight.current) return;
-    const usesCaptcha = requiresCaptcha && ["password", "resend-email", "send", "resend"].includes(action);
-    if (usesCaptcha && !captchaToken) {
+    const sendCaptcha = captcha && action !== "google";
+    if (sendCaptcha && !captchaToken) {
       setError("Complete the security check and try again.");
       return;
     }
@@ -169,28 +214,25 @@ export default function AuthForm({ mode, next = authDestination(undefined), init
     setError("");
     setMessage("");
     try {
-      const result = await sessionRequest({ action, mode, next, ...(usesCaptcha ? { captchaToken } : {}), ...fields });
-      if (result.authorizationUrl || result.next) {
-        window.location.assign(result.authorizationUrl || result.next!);
+      const result = await sessionRequest({ action, next, ...fields, ...(sendCaptcha ? { captchaToken } : {}) });
+      if (result.authorizationUrl) {
+        window.location.assign(result.authorizationUrl);
         return;
       }
-      if (result.expired) resetForm();
-      if (result.retryAfter) {
-        const now = Date.now();
-        setClock(now);
-        setDeadline(now + result.retryAfter * 1000);
+      if (result.next) {
+        const target = new URL(result.next, window.location.origin);
+        if (result.delivery === "wait" || result.delivery === "unavailable") target.searchParams.set("delivery", result.delivery);
+        window.location.replace(target.href);
+        return;
       }
-      if (result.error) setError(result.error);
-      else if (action === "send" || action === "resend") {
-        setSent(true);
-        setCode("");
-        if (action === "resend") otpInput.current?.focus();
-      }
+      if (result.retryAfter) setRetry(result.retryAfter);
       if (result.message) setMessage(result.message);
+      if (result.error) setError(result.error);
+      if (!result.error && action === "resend") setDigits(Array<string>(6).fill(""));
     } catch {
       setError("Unable to connect. Please try again.");
     } finally {
-      if (usesCaptcha) {
+      if (sendCaptcha) {
         setCaptchaToken("");
         setCaptchaReset((value) => value + 1);
       }
@@ -202,14 +244,12 @@ export default function AuthForm({ mode, next = authDestination(undefined), init
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const fields = Object.fromEntries(new FormData(event.currentTarget));
-    void run(password ? "password" : sent ? "verify" : "send", fields);
+    if (confirmPassword && fields.password !== fields.confirmPassword) {
+      setError("The passwords don’t match.");
+      return;
+    }
+    void run(actions[mode], verify ? { code: digits.join("") } : fields);
   }
-
-  const heading = sent ? "Enter your code" : onboarding ? "Verify your mobile number" : isSignup ? "Create your account" : "Sign in to Octewe";
-  const subheading = sent ? `Enter the six-digit SMS code requested for ${phone}.`
-    : onboarding ? "Add a verified mobile number to finish setting up your Google account."
-    : isSignup ? "Verify your mobile number to get started."
-    : password ? "Use your existing email and password." : "Use a one-time code sent to your mobile.";
 
   return <main className={styles.page}>
     <header className={styles.header}>
@@ -221,72 +261,65 @@ export default function AuthForm({ mode, next = authDestination(undefined), init
     </header>
     <div className={styles.layout}>
       <section className={styles.card} aria-labelledby="auth-title">
-        <h1 id="auth-title">{heading}</h1>
-        <p className={styles.description}>{subheading}</p>
+        <h1 id="auth-title">{source.title}</h1>
+        <p className={styles.description}>{source.description}{verify && <> <strong>{maskedEmail}</strong>.</>}</p>
 
-        {mode === "login" && !sent && <div className={styles.methods} role="group" aria-label="Sign-in method">
-          <button type="button" aria-pressed={!password} disabled={busy} onClick={() => { setMethod("mobile"); resetForm(); }}>Mobile OTP</button>
-          <button type="button" aria-pressed={password} disabled={busy} onClick={() => { setMethod("password"); resetForm(); }}>Email &amp; password</button>
-        </div>}
-
-        <form key={sent ? "code" : method} className={styles.form} method="post" onSubmit={submit} aria-busy={busy}>
-          {sent ? <div className={styles.field}>
-            <label htmlFor="auth-code">Verification code</label>
-            <input ref={otpInput} id="auth-code" name="code" className={styles.otp} type="text" inputMode="numeric" autoComplete="one-time-code"
-              pattern="[0-9]{6}" maxLength={6} placeholder="000000" value={code} onChange={(event) => setCode(event.target.value.replace(/\D/g, ""))} required />
-          </div> : <>
-            {isSignup && <div className={styles.field}>
+        {mode !== "expired" && <form className={styles.form} method="post" onSubmit={submit} aria-busy={busy}>
+          {verify && <CodeInputs digits={digits} onDigits={setDigits} />}
+          {contactFields && <>
+            <div className={styles.field}>
               <label htmlFor="auth-name">Full name</label>
-              <input id="auth-name" name="fullName" type="text" autoComplete="name" maxLength={100} placeholder="Your full name" required />
-            </div>}
-            {(isSignup || password) && <div className={styles.field}>
-              <label htmlFor="auth-email">{isSignup ? "Contact email" : "Email address"}</label>
-              <input id="auth-email" name="email" type="email" autoComplete={password ? "username" : "email"} maxLength={254}
-                aria-describedby={isSignup ? "contact-note" : undefined} placeholder="you@example.com" value={email} onChange={(event) => setEmail(event.target.value)} required />
-              {isSignup && <p id="contact-note" className={styles.help}>Used as contact information. It won’t be verified during mobile signup.</p>}
-            </div>}
-            {password ? <div className={styles.field}>
-              <label htmlFor="auth-password">Password</label>
-              <input id="auth-password" name="password" type="password" autoComplete="current-password" required />
-            </div> : <div className={styles.field}>
+              <input id="auth-name" name="fullName" autoComplete="name" defaultValue={initialName}
+                minLength={2} maxLength={100} placeholder="Your full name" required />
+            </div>
+            <div className={styles.field}>
               <label htmlFor="auth-phone">Mobile number</label>
               <input id="auth-phone" name="phone" type="tel" autoComplete="tel" aria-describedby="phone-note"
-                placeholder="+91 98765 43210" maxLength={40} value={phone} onChange={(event) => setPhone(event.target.value)} required />
-              <p id="phone-note" className={styles.help}>Include your country code, such as +91 for India.</p>
-            </div>}
+                placeholder="+91 98765 43210" maxLength={40} required />
+              <p id="phone-note" className={styles.help}>Include your country code. This is used as contact information.</p>
+            </div>
           </>}
-          {requiresCaptcha && <SecurityCheck onToken={setCaptchaToken} reset={captchaReset} />}
+          {(login || signup || mode === "forgot") && <div className={styles.field}>
+            <label htmlFor="auth-email">Email address</label>
+            <input id="auth-email" name="email" type="email" autoComplete={login ? "username" : "email"} maxLength={254} placeholder="you@example.com" required />
+          </div>}
+          {(login || confirmPassword) && <div className={styles.field}>
+            <label htmlFor="auth-password">Password</label>
+            <div className={styles.passwordField}>
+              <input id="auth-password" name="password" type={visible ? "text" : "password"}
+                autoComplete={login ? "current-password" : "new-password"} minLength={confirmPassword ? 8 : undefined} required />
+              <button type="button" aria-controls="auth-password" aria-pressed={visible}
+                onClick={() => setVisible(!visible)}>{visible ? "Hide" : "Show"} password</button>
+            </div>
+          </div>}
+          {confirmPassword && <div className={styles.field}>
+            <label htmlFor="auth-confirm">Confirm password</label>
+            <input id="auth-confirm" name="confirmPassword" type={visible ? "text" : "password"} autoComplete="new-password" minLength={8} required />
+          </div>}
+          {login && <Link className={styles.forgot} href={`/auth/forgot?next=${encodeURIComponent(next)}`}>Forgot password?</Link>}
+          {captcha && <SecurityCheck onToken={setCaptchaToken} reset={captchaReset} />}
           {error && <p className={styles.error} role="alert">{error}</p>}
           {message && <p className={styles.success} role="status">{message}</p>}
-          <button className={styles.primary} type="submit" disabled={busy || (!sent && !password && retry > 0)}>
-            {busy ? "Please wait…" : sent ? "Verify code" : password ? "Sign in" : retry ? `Try again in ${retry}s` : "Send verification code"}
+          <button className={styles.primary} type="submit" disabled={busy || (verify && digits.join("").length !== 6)}>
+            {busy ? "Please wait…" : source.button}
           </button>
-        </form>
+        </form>}
 
-        {sent ? <div className={styles.codeActions}>
-          <button type="button" className={styles.textButton} disabled={busy} onClick={resetForm}>Change number</button>
+        {verify && <div className={styles.codeActions}>
+          <Link href="/login" className={styles.textButton}>Back to sign in</Link>
           <button type="button" className={styles.textButton} disabled={busy || retry > 0} onClick={() => void run("resend")}>
             {retry ? `Resend in ${retry}s` : "Resend code"}
           </button>
-        </div> : <>
-          {password && <button type="button" className={styles.textButton} disabled={busy} onClick={() => void run("resend-email", { email })}>Resend confirmation email</button>}
-          {!onboarding && <>
-            <div className={styles.divider}><span>or</span></div>
-            <button type="button" className={styles.secondary} disabled={busy} onClick={() => void run("google")}>
-              <svg width="18" height="18" viewBox="0 0 48 48" aria-hidden="true">
-                <path fill="#4285f4" d="M46 24.5c0-1.6-.1-3.1-.4-4.5H24v8.5h12.3a10.5 10.5 0 0 1-4.6 6.9V41H39c4.3-3.9 7-9.7 7-16.5Z" />
-                <path fill="#34a853" d="M24 47c6.2 0 11.4-2 15-6l-7.3-5.6a13.9 13.9 0 0 1-20.6-7.3H3.5v5.8A23 23 0 0 0 24 47Z" />
-                <path fill="#fbbc05" d="M11.1 28.1a13.8 13.8 0 0 1 0-8.2v-5.8H3.5a23 23 0 0 0 0 19.8l7.6-5.8Z" />
-                <path fill="#ea4335" d="M24 10.8c3.4 0 6.4 1.2 8.8 3.4l6.5-6.5A22 22 0 0 0 24 1 23 23 0 0 0 3.5 14.1l7.6 5.8a13.7 13.7 0 0 1 12.9-9.1Z" />
-              </svg>
-              Continue with Google
-            </button>
-          </>}
+        </div>}
+        {(login || signup) && <>
+          <div className={styles.divider}><span>or</span></div>
+          <button type="button" className={styles.secondary} disabled={busy} onClick={() => void run("google")}><GoogleIcon /> Continue with Google</button>
+          <p className={styles.alternative}>{signup ? "Already have an account?" : "New to Octewe?"}{" "}
+            <Link href={`${signup ? "/login" : "/signup"}?next=${encodeURIComponent(next)}`}>{signup ? "Sign in" : "Create an account"}</Link>
+          </p>
         </>}
-        <div className={styles.alternative}>{onboarding ? <AuthSignOut /> : <>
-          {isSignup ? "Already have an account?" : "New to Octewe?"}{" "}
-          <Link href={`${isSignup ? "/login" : "/signup"}?next=${encodeURIComponent(next)}`}>{isSignup ? "Sign in" : "Create an account"}</Link>
-        </>}</div>
+        {(mode === "forgot" || mode === "expired") && <p className={styles.alternative}><Link href="/login">Back to sign in</Link></p>}
+        {mode === "profile" && <div className={styles.alternative}><AuthSignOut /></div>}
       </section>
     </div>
   </main>;

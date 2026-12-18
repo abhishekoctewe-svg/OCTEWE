@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
-import { needsMobileVerification } from "@/lib/auth-flow";
+import { emailSessionStatus } from "@/lib/email-session";
 
 export async function requireWorkspaceAccess() {
   try {
@@ -38,10 +38,10 @@ export async function requireWorkspaceAccess() {
       };
     }
 
-    if (needsMobileVerification(user)) {
+    if (await emailSessionStatus(supabase) !== "verified") {
       return {
         user: null,
-        response: NextResponse.json({ success: false, error: "Verify your mobile number before accessing the workspace." }, { status: 403 }),
+        response: NextResponse.json({ success: false, error: "Complete email verification before accessing the workspace." }, { status: 403 }),
       };
     }
 

@@ -1,6 +1,7 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
-import { mobileOnboardingPath, needsMobileVerification } from "@/lib/auth-flow";
+import { authStepPath } from "@/lib/auth-flow";
+import { emailSessionStatus } from "@/lib/email-session";
 
 export async function proxy(request: NextRequest) {
   
@@ -45,8 +46,9 @@ export async function proxy(request: NextRequest) {
     return redirectResponse;
   }
 
-  if (needsMobileVerification(user)) {
-    const onboarding = NextResponse.redirect(new URL(mobileOnboardingPath(request.nextUrl.pathname), request.url));
+  const status = await emailSessionStatus(supabase);
+  if (status !== "verified") {
+    const onboarding = NextResponse.redirect(new URL(authStepPath(status === "profile" ? "profile" : "verify", request.nextUrl.pathname), request.url));
     response.cookies.getAll().forEach((cookie) => onboarding.cookies.set(cookie));
     return onboarding;
   }
