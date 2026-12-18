@@ -1,0 +1,59 @@
+<!doctype html>
+<html>
+<head>
+  <meta charset="UTF-8">
+  <title>Octewe</title>
+  <style>
+    body {
+      width: 420px;
+      margin: 0;
+      padding: 16px;
+      font-family: Arial, sans-serif;
+      background: #fff;
+      color: #111;
+    }
+
+    h3 {
+      margin: 0 0 12px;
+    }
+
+    button {
+      padding: 9px 14px;
+      border: 0;
+      border-radius: 7px;
+      background: #4b35c8;
+      color: white;
+      cursor: pointer;
+      font-weight: 600;
+    }
+
+    #status {
+      margin-top: 10px;
+      font-size: 13px;
+    }
+
+    #result {
+      margin-top: 12px;
+      max-height: 500px;
+      overflow: auto;
+      white-space: pre-wrap;
+      font-size: 11px;
+      background: #f5f5f5;
+      padding: 10px;
+      border-radius: 8px;
+    }
+  </style>
+</head>
+
+<body>
+  <h3>Octewe</h3>
+
+  <button id="check">Inspect Meesho</button>
+
+  <div id="status">Ready</div>
+
+  <pre id="result"></pre>
+
+  <script src="popup.js"></script>
+</body>
+</html>

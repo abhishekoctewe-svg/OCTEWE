@@ -1,0 +1,33 @@
+{
+  "manifest_version": 3,
+  "name": "Octewe - AI Commerce Assistant",
+  "version": "0.1.0",
+  "description": "AI-powered ecommerce automation for marketplace sellers.",
+  "permissions": [
+    "activeTab",
+    "storage",
+    "scripting"
+  ],
+  "host_permissions": [
+    "https://*.meesho.com/*",
+    "http://localhost:3000/*"
+  ],
+  "action": {
+    "default_title": "Octewe",
+    "default_popup": "popup.html"
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "https://*.meesho.com/*"
+      ],
+      "js": [
+        "content.js"
+      ],
+      "run_at": "document_idle"
+    }
+  ],
+  "background": {
+    "service_worker": "background.js"
+  }
+}

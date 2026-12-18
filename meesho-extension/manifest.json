@@ -1,0 +1,41 @@
+{
+  "manifest_version": 3,
+  "name": "Octewe Meesho Automation",
+  "version": "0.2.0",
+  "description": "Octewe Meesho catalog draft automation",
+  "permissions": [
+    "storage",
+    "tabs",
+    "scripting",
+    "downloads"
+  ],
+  "host_permissions": [
+    "https://supplier.meesho.com/*"
+  ],
+  "externally_connectable": {
+    "matches": [
+      "http://localhost:3000/*",
+      "http://localhost:3001/*",
+      "https://octewe.com/*",
+      "https://www.octewe.com/*"
+    ]
+  },
+  "background": {
+    "service_worker": "background.js"
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "https://supplier.meesho.com/*"
+      ],
+      "js": [
+        "content.js"
+      ],
+      "run_at": "document_idle"
+    }
+  ],
+  "action": {
+    "default_title": "Octewe",
+    "default_popup": "popup.html"
+  }
+}

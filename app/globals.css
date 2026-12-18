@@ -1,26 +1,414 @@
 @import "tailwindcss";
 
-:root {
-  --background: #ffffff;
-  --foreground: #171717;
-}
-
 @theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  --font-sans: var(--font-lora);
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+:root {
+  color-scheme: light;
+
+  /* OCTEWE OFFICIAL BRAND */
+  --carbon: #20242A;
+  --aluminium: #CBD0D6;
+  --ocean-blue: #3285A5;
+
+  /* WORKSPACE */
+  --background: #FFFFFF;
+  --foreground: #20242A;
+  --surface: #F6F8F9;
+  --surface-hover: #F0F3F5;
+  --card: #FFFFFF;
+  --border: #E5E9EC;
+
+  /* TEXT */
+  --muted: #68737D;
+  --muted-light: #8B959E;
+
+  /* STATUS */
+  --success: #16845B;
+  --warning: #B7791F;
+  --danger: #C83C3C;
+
+  /* INTERACTION */
+  --primary: var(--ocean-blue);
+  --primary-hover: #286E89;
+  --primary-soft: #EAF3F6;
+
+  --radius-sm: 6px;
+  --radius: 10px;
+  --radius-lg: 14px;
+
+  --shadow-card: 0 1px 3px rgba(32, 36, 42, 0.05);
+  --shadow-elevated: 0 8px 24px rgba(32, 36, 42, 0.08);
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+  min-height: 100%;
 }
 
 body {
   background: var(--background);
   color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  font-family: var(--font-lora), serif;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+  font-optical-sizing: auto;
+  font-kerning: normal;
+}
+
+button,
+input,
+select,
+textarea {
+  font: inherit;
+}
+
+button {
+  cursor: pointer;
+}
+
+button:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+
+:focus-visible {
+  outline: 2px solid var(--ocean-blue);
+  outline-offset: 2px;
+}
+
+::selection {
+  background: rgba(50, 133, 165, 0.18);
+  color: var(--carbon);
+}
+
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+::-webkit-scrollbar-track {
+  background: var(--surface);
+}
+
+::-webkit-scrollbar-thumb {
+  background: var(--aluminium);
+  border-radius: 999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: #AAB3BA;
+}
+
+/* OCTEWE — GLOBAL TYPOGRAPHY SYSTEM */
+:root {
+  --octewe-font-body: 400;
+  --octewe-font-medium: 500;
+  --octewe-font-semibold: 600;
+  --octewe-font-bold: 700;
+}
+
+body {
+  font-family: var(--font-lora), serif;
+  font-weight: var(--octewe-font-body);
+  letter-spacing: -0.01em;
+  font-synthesis: none;
+}
+
+main h1,
+main h2,
+main h3,
+main h4 {
+  font-family: var(--font-lora), serif;
+  font-weight: var(--octewe-font-bold);
+  letter-spacing: -0.035em;
+  line-height: 1.2;
+}
+
+aside nav a > span:last-child,
+aside nav div[aria-disabled="true"] > span:nth-child(2) {
+  font-family: var(--font-lora), serif;
+  font-size: 15px;
+  font-weight: 700;
+  letter-spacing: -0.025em;
+}
+
+button,
+input,
+select,
+textarea {
+  font-family: var(--font-lora), serif;
+}
+
+label,
+th {
+  font-weight: var(--octewe-font-semibold);
+}
+
+
+/* Lora applies ONLY to sidebar navigation labels */
+aside nav a > span:last-child,
+aside nav div[aria-disabled="true"] > span:nth-child(2),
+aside nav a > span.ml-auto,
+aside nav div[aria-disabled="true"] > span.ml-auto {
+  font-family: var(--font-lora), serif !important;
+  font-weight: 400 !important;
+}
+
+
+
+/* Sidebar feature labels: Lora Regular */
+aside nav a > span:last-child,
+aside nav div[aria-disabled="true"] > span:nth-child(2),
+aside nav a > span.ml-auto,
+aside nav div[aria-disabled="true"] > span.ml-auto {
+  font-family: var(--font-lora), serif !important;
+  font-weight: 400 !important;
+}
+
+
+
+
+/* Manrope is reserved for the Octewe logo wordmark only. */
+.octewe-wordmark {
+  font-family: var(--font-manrope), sans-serif !important;
+}
+
+
+/* =========================================
+   OCTEWE DARK MODE
+   ========================================= */
+
+html[data-theme="dark"] {
+  color-scheme: dark;
+
+  --background: #0D1117;
+  --foreground: #F0F3F6;
+
+  --surface: #1C222B;
+  --surface-hover: #252D38;
+  --card: #161B22;
+  --border: #2D3540;
+
+  --muted: #9BA7B4;
+  --muted-light: #8795A5;
+
+  --success: #3ECF8E;
+  --warning: #E5B567;
+  --danger: #F87171;
+
+  --primary: #3285A5;
+  --primary-hover: #419DBF;
+  --primary-soft: #1B3542;
+
+  --shadow-card: 0 1px 3px rgba(0,0,0,0.2);
+  --shadow-elevated: 0 8px 24px rgba(0,0,0,0.35);
+}
+
+html[data-theme="dark"] ::selection {
+  background: rgba(50,133,165,0.35);
+  color: var(--foreground);
+}
+
+html[data-theme="dark"] ::-webkit-scrollbar-thumb {
+  background: #394451;
+}
+
+html[data-theme="dark"] ::-webkit-scrollbar-thumb:hover {
+  background: #526171;
+}
+
+
+/* OCTEWE WORKSPACE THEME TOKENS */
+
+:root {
+  --workspace: #F6F8F9;
+  --border-strong: #CBD0D6;
+  --danger-soft: #FEF2F2;
+}
+
+html[data-theme="dark"] {
+  --workspace: #0D1117;
+  --border-strong: #465363;
+  --danger-soft: #352126;
+}
+
+html[data-theme="dark"] .octewe-mobile-mark {
+  filter: brightness(0) invert(1);
+}
+
+
+/* OCTEWE FEATURE THEME TOKENS */
+:root {
+  --feature-bg-cbd0d6: #cbd0d6;
+  --feature-bg-dce3e7: #dce3e7;
+  --feature-bg-e9eef0: #e9eef0;
+  --feature-bg-eaf3f6: #eaf3f6;
+  --feature-bg-eee: #eee;
+  --feature-bg-f0f3f5: #f0f3f5;
+  --feature-bg-f0f6f8: #f0f6f8;
+  --feature-bg-f1f5f6: #f1f5f6;
+  --feature-bg-f1f7f9: #f1f7f9;
+  --feature-bg-f5f3ff: #f5f3ff;
+  --feature-bg-f5f8f9: #f5f8f9;
+  --feature-bg-f6f8f9: #f6f8f9;
+  --feature-bg-f6f9fa: #f6f9fa;
+  --feature-bg-f7f5ff: #f7f5ff;
+  --feature-bg-f8fafb: #f8fafb;
+  --feature-bg-f9fbfc: #f9fbfc;
+  --feature-bg-fafafa: #fafafa;
+  --feature-bg-fafbfc: #fafbfc;
+  --feature-bg-fff: #fff;
+  --feature-bg-ffffff: #ffffff;
+  --feature-border-4b35c8: #4b35c8;
+  --feature-border-bfcbd1: #bfcbd1;
+  --feature-border-c9dce4: #c9dce4;
+  --feature-border-cbd0d6: #cbd0d6;
+  --feature-border-d8e0e5: #d8e0e5;
+  --feature-border-dcdcdc: #dcdcdc;
+  --feature-border-dce2e6: #dce2e6;
+  --feature-border-dce3e7: #dce3e7;
+  --feature-border-dce5e9: #dce5e9;
+  --feature-border-dce8ec: #dce8ec;
+  --feature-border-ddd: #ddd;
+  --feature-border-e0e0e0: #e0e0e0;
+  --feature-border-e1e8eb: #e1e8eb;
+  --feature-border-e4e4e4: #e4e4e4;
+  --feature-border-e5e5e5: #e5e5e5;
+  --feature-border-e5e9ec: #e5e9ec;
+  --feature-border-e7e7e7: #e7e7e7;
+  --feature-border-e8eef0: #e8eef0;
+  --feature-border-eeeeee: #eeeeee;
+  --feature-border-f0f3f5: #f0f3f5;
+  --feature-error-500: #EF4444;
+  --feature-error-600: #DC2626;
+  --feature-error-700: #B91C1C;
+  --feature-error-bg: #FEF2F2;
+  --feature-error-border: #FECACA;
+  --feature-from-e5ecef: #e5ecef;
+  --feature-from-eef3f5: #eef3f5;
+  --feature-from-ffffff: #ffffff;
+  --feature-text-20242a: #20242a;
+  --feature-text-286e89: #286e89;
+  --feature-text-3285a5: #3285a5;
+  --feature-text-333: #333;
+  --feature-text-405967: #405967;
+  --feature-text-444: #444;
+  --feature-text-4b35c8: #4b35c8;
+  --feature-text-53616b: #53616b;
+  --feature-text-555: #555;
+  --feature-text-666: #666;
+  --feature-text-68737d: #68737d;
+  --feature-text-888: #888;
+  --feature-text-89949d: #89949d;
+  --feature-text-8a969e: #8a969e;
+  --feature-text-8b959e: #8b959e;
+  --feature-text-999: #999;
+  --feature-text-aaa: #aaa;
+  --feature-text-aab3ba: #aab3ba;
+  --feature-text-cbd0d6: #cbd0d6;
+  --feature-to-aebfc6: #aebfc6;
+  --feature-to-afc5ce: #afc5ce;
+  --feature-to-c8dde4: #c8dde4;
+  --feature-to-f8fafb: #f8fafb;
+  --feature-via-dce8ec: #dce8ec;
+}
+
+html[data-theme="dark"] {
+  --feature-bg-cbd0d6: #394451;
+  --feature-bg-dce3e7: #303C49;
+  --feature-bg-e9eef0: #293440;
+  --feature-bg-eaf3f6: #1B3542;
+  --feature-bg-eee: #293440;
+  --feature-bg-f0f3f5: #252D38;
+  --feature-bg-f0f6f8: #1B303B;
+  --feature-bg-f1f5f6: #202A34;
+  --feature-bg-f1f7f9: #1B303B;
+  --feature-bg-f5f3ff: #28223D;
+  --feature-bg-f5f8f9: #1C222B;
+  --feature-bg-f6f8f9: #1C222B;
+  --feature-bg-f6f9fa: #1C222B;
+  --feature-bg-f7f5ff: #28223D;
+  --feature-bg-f8fafb: #1C222B;
+  --feature-bg-f9fbfc: #161B22;
+  --feature-bg-fafafa: #1C222B;
+  --feature-bg-fafbfc: #111820;
+  --feature-bg-fff: #161B22;
+  --feature-bg-ffffff: #161B22;
+  --feature-border-4b35c8: #8D7BE8;
+  --feature-border-bfcbd1: #465363;
+  --feature-border-c9dce4: #355363;
+  --feature-border-cbd0d6: #465363;
+  --feature-border-d8e0e5: #394451;
+  --feature-border-dcdcdc: #394451;
+  --feature-border-dce2e6: #394451;
+  --feature-border-dce3e7: #394451;
+  --feature-border-dce5e9: #394451;
+  --feature-border-dce8ec: #394451;
+  --feature-border-ddd: #394451;
+  --feature-border-e0e0e0: #394451;
+  --feature-border-e1e8eb: #2D3540;
+  --feature-border-e4e4e4: #2D3540;
+  --feature-border-e5e5e5: #2D3540;
+  --feature-border-e5e9ec: #2D3540;
+  --feature-border-e7e7e7: #2D3540;
+  --feature-border-e8eef0: #2D3540;
+  --feature-border-eeeeee: #2D3540;
+  --feature-border-f0f3f5: #2D3540;
+  --feature-error-500: #F87171;
+  --feature-error-600: #F87171;
+  --feature-error-700: #FCA5A5;
+  --feature-error-bg: #352126;
+  --feature-error-border: #63343C;
+  --feature-from-e5ecef: #26323E;
+  --feature-from-eef3f5: #202A34;
+  --feature-from-ffffff: #1C222B;
+  --feature-text-20242a: #F0F3F6;
+  --feature-text-286e89: #70B4D0;
+  --feature-text-3285a5: #70B4D0;
+  --feature-text-333: #E4E9EF;
+  --feature-text-405967: #B4C8D3;
+  --feature-text-444: #D4DCE5;
+  --feature-text-4b35c8: #B6A5FF;
+  --feature-text-53616b: #B4C0CC;
+  --feature-text-555: #B4C0CC;
+  --feature-text-666: #A7B4C2;
+  --feature-text-68737d: #9BA7B4;
+  --feature-text-888: #94A3B3;
+  --feature-text-89949d: #94A3B3;
+  --feature-text-8a969e: #94A3B3;
+  --feature-text-8b959e: #94A3B3;
+  --feature-text-999: #94A3B3;
+  --feature-text-aaa: #8795A5;
+  --feature-text-aab3ba: #8795A5;
+  --feature-text-cbd0d6: #8795A5;
+  --feature-to-aebfc6: #394C59;
+  --feature-to-afc5ce: #344C59;
+  --feature-to-c8dde4: #294452;
+  --feature-to-f8fafb: #161B22;
+  --feature-via-dce8ec: #253440;
+}
+
+
+/* OCTEWE PUBLIC THEME TOKENS */
+
+:root {
+  --public-featured: #F6FAFB;
+  --public-featured-border: #D6E5EA;
+  --public-secondary: #59636C;
+  --public-muted: #89949D;
+}
+
+html[data-theme="dark"] {
+  --public-featured: #1B303B;
+  --public-featured-border: #355363;
+  --public-secondary: #B4C0CC;
+  --public-muted: #94A3B3;
 }

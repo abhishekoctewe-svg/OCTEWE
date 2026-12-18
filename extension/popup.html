@@ -1,0 +1,165 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+  <title>Octewe</title>
+
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      width: 340px;
+      min-height: 420px;
+      font-family: Arial, Helvetica, sans-serif;
+      background: #ffffff;
+      color: #111827;
+    }
+
+    .container {
+      padding: 22px;
+    }
+
+    .brand {
+      font-size: 22px;
+      font-weight: 800;
+      letter-spacing: -0.5px;
+      margin-bottom: 4px;
+    }
+
+    .subtitle {
+      font-size: 12px;
+      color: #6b7280;
+      margin-bottom: 22px;
+    }
+
+    .status-card {
+      border: 1px solid #e5e7eb;
+      border-radius: 12px;
+      padding: 14px;
+      background: #f9fafb;
+      margin-bottom: 18px;
+    }
+
+    .status-label {
+      font-size: 11px;
+      color: #6b7280;
+      margin-bottom: 5px;
+    }
+
+    #status {
+      font-size: 13px;
+      font-weight: 600;
+      color: #111827;
+    }
+
+    button {
+      width: 100%;
+      border: none;
+      border-radius: 9px;
+      padding: 12px 14px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      margin-top: 10px;
+    }
+
+    #openButton {
+      background: #000000;
+      color: #ffffff;
+    }
+
+    #readButton {
+      background: #f3f4f6;
+      color: #111827;
+      border: 1px solid #e5e7eb;
+    }
+
+    button:hover {
+      opacity: 0.88;
+    }
+
+    .info {
+      margin-top: 22px;
+      padding-top: 16px;
+      border-top: 1px solid #e5e7eb;
+    }
+
+    .info-title {
+      font-size: 12px;
+      font-weight: 700;
+      margin-bottom: 8px;
+    }
+
+    .info-text {
+      font-size: 11px;
+      line-height: 1.6;
+      color: #6b7280;
+    }
+
+    .footer {
+      margin-top: 20px;
+      text-align: center;
+      font-size: 10px;
+      color: #9ca3af;
+    }
+  </style>
+</head>
+
+<body>
+
+  <div class="container">
+
+    <div class="brand">
+      OCTEWE.
+    </div>
+
+    <div class="subtitle">
+      AI Commerce Operating System
+    </div>
+
+    <div class="status-card">
+      <div class="status-label">
+        CONNECTION STATUS
+      </div>
+
+      <div id="status">
+        Ready
+      </div>
+    </div>
+
+    <button id="openButton">
+      Open Octewe
+    </button>
+
+    <button id="readButton">
+      Read Product
+    </button>
+<button id="generateButton">
+    Generate Catalog
+</button>
+
+    <div class="info">
+      <div class="info-title">
+        Meesho Automation
+      </div>
+
+      <div class="info-text">
+        Open your Meesho seller panel and use Octewe to read product information and automate catalog creation.
+      </div>
+    </div>
+
+    <div class="footer">
+      OCTEWE • AI-powered ecommerce automation
+    </div>
+
+  </div>
+
+  <script src="popup.js"></script>
+
+</body>
+</html>

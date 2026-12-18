@@ -1,0 +1,14 @@
+{
+  "manifest_version": 3,
+  "name": "Octewe",
+  "version": "1.0.0",
+  "description": "Octewe AI Commerce. Marketplace integration temporarily paused.",
+  "permissions": [],
+  "background": {
+    "service_worker": "paused-worker.js"
+  },
+  "action": {
+    "default_title": "Octewe",
+    "default_popup": "paused-popup.html"
+  }
+}
