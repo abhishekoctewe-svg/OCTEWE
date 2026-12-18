@@ -1,0 +1,21 @@
+# Catalog Generator finalization
+
+## Category data
+
+The active hierarchy moved verbatim from the Catalog Generator page to `lib/catalog-categories.ts`. Flat arrays now terminate at the selected leaf; nested lists require their existing product choice when one is present. A nested leaf with an empty product list can be selected without an invented fourth-level product. The separate `lib/catalog-schema.ts` stays intact. The standalone form reuses optional fields from that schema where the product match is clear. It does not adopt marketplace-required flags for the standalone workflow.
+
+The separate schema is broader than the active picker and has no authoritative marketplace crosswalk. Outstanding mappings include Men Fashion's empty accessory branches (except fields shared by explicit jewellery/watches selections), shoe accessories, cross-sections of Personal Care & Wellness, and separate-schema-only category and subcategory names. Flat mobile and electronics accessory names can share helpful standalone fields but do not imply one-to-one marketplace mappings. The empty `lib/meesho-schema.ts` remains untouched.
+
+## Generation and costs
+
+OpenAI shut down `gpt-5-mini` on December 11, 2026. The Catalog Generator uses `gpt-6-luna` for constrained candidate ranking with reasoning disabled. The service builds titles, description fragments and keyword candidates from the supplied facts and category path. Luna returns indexes only. The server checks their shape, range and uniqueness before assembling copy and carries seller-supplied facts alongside it. This gives up open-ended prose in favor of grounding and lower token usage. Live ranking quality and tone still need a seller review in staging. [OpenAI model shutdowns](https://developers.openai.com/api/docs/deprecations) · [GPT-6 Luna](https://developers.openai.com/api/docs/models/gpt-6-luna)
+
+Standard listed rates per million input and output tokens are $0.10 and $0.50 for Luna, versus $0.25 and $2.00 for the retired model. The output cap is 256 plus 40 tokens per requested variation, compared with the old 16,000-token cap. Generation makes one call, with a 25-second provider timeout, zero automatic SDK retries and no tools. Images, seller notes, and operational fields such as manufacturer addresses and stock counts stay out of the model request. The client blocks double submissions, the API blocks overlapping calls per account in the same server process, and the existing database quota remains the cross-instance spending guard. A timeout can still consume provider tokens. [Retired GPT-5 mini rates](https://developers.openai.com/api/docs/models/gpt-5-mini) · [Structured Outputs](https://developers.openai.com/api/docs/guides/structured-outputs)
+
+## Standalone preparation
+
+The catalog page does not send `OCTEWE_CATALOG_JOB` to Chrome. The marketplace messaging contract and implementation remain in the extension sources and Git history. Uploads are local previews for the draft. The CSV contains listing text and seller-supplied facts, without image data or a marketplace-specific import schema. The generator supports up to 20 distinct variations where the supplied facts yield enough unique options. The workspace authentication, email verification, quota and production pre-launch restrictions remain in force.
+
+Model access for Octewe’s project, actual AI output quality, latency, and token usage remain unverified. The local fixture returned deterministic selections and incurred no provider usage. In an approved staging session, confirm `gpt-6-luna` access, capture input and output token usage for one and 20 variations, and have sellers review title relevance, description tone, keyword utility, and factual accuracy on representative products. Live marketplace testing remains outside this phase.
+
+For local regression testing, set `OCTEWE_CATALOG_FIXTURE_DIR` to an isolated copy with dependencies available, then run `node tests/catalog-generator.mjs --timeout` from the repository root. The fixture replaces both providers with loopback endpoints and saves Chrome screenshots to `coverage/catalog-generator/screenshots`. Set `AUTH_TEST_CHROME` if Chrome is installed elsewhere. Omit `--timeout` to skip the 25-second provider timeout case.
