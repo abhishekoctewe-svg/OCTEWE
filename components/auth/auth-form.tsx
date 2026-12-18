@@ -229,7 +229,7 @@ export default function AuthForm({ mode, next = authDestination(undefined), init
           <button type="button" aria-pressed={password} disabled={busy} onClick={() => { setMethod("password"); resetForm(); }}>Email &amp; password</button>
         </div>}
 
-        <form className={styles.form} onSubmit={submit} aria-busy={busy}>
+        <form key={sent ? "code" : method} className={styles.form} method="post" onSubmit={submit} aria-busy={busy}>
           {sent ? <div className={styles.field}>
             <label htmlFor="auth-code">Verification code</label>
             <input ref={otpInput} id="auth-code" name="code" className={styles.otp} type="text" inputMode="numeric" autoComplete="one-time-code"

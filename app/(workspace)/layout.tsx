@@ -18,14 +18,9 @@ export default async function WorkspaceLayout({
     redirect("/login");
   }
 
-  const rawName =
-    user.user_metadata?.full_name ??
-    user.user_metadata?.name;
-
-  const name =
-    typeof rawName === "string" && rawName.trim()
-      ? rawName.trim().slice(0, 100)
-      : user.email?.split("@")[0] || "Account";
+  const rawName = [user.user_metadata?.full_name, user.user_metadata?.name]
+    .find((value): value is string => typeof value === "string" && Boolean(value.trim()));
+  const name = rawName?.trim().slice(0, 100) || user.email?.split("@")[0] || "Account";
 
   return (
     <WorkspaceAuthProvider
@@ -34,6 +29,7 @@ export default async function WorkspaceLayout({
         id: user.id,
         email: user.email || "",
         name,
+        phone: user.phone && user.phone_confirmed_at ? "+" + user.phone.replace(/^\+/, "") : undefined,
       }}
     >
       <AppShell>{children}</AppShell>

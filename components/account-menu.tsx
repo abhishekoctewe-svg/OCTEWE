@@ -64,12 +64,15 @@ export default function AccountMenu() {
   }
 
   return (
-    <div ref={rootRef} className="relative">
+    <div ref={rootRef} className="relative" onBlur={(event) => {
+      if (event.relatedTarget && !event.currentTarget.contains(event.relatedTarget)) setOpen(false);
+    }}>
       <button
         ref={triggerRef}
         type="button"
         aria-label="Account options"
         aria-expanded={open}
+        aria-controls={open ? "workspace-account-menu" : undefined}
         disabled={busy}
         onClick={() => setOpen(value => !value)}
         className="flex items-center gap-2 rounded-full focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#3285A5] disabled:opacity-60"
@@ -91,7 +94,7 @@ export default function AccountMenu() {
       </button>
 
       {open && (
-        <div className="absolute right-0 top-full z-50 mt-3 w-[260px] max-w-[calc(100vw-32px)] rounded-xl border border-[var(--border)] bg-[var(--card)] p-2 shadow-xl">
+        <div id="workspace-account-menu" className="absolute right-0 top-full z-50 mt-3 w-[260px] max-w-[calc(100vw-32px)] rounded-lg border border-[var(--border)] bg-[var(--card)] p-2 shadow-[var(--shadow-elevated)]">
           <div className="flex items-center gap-3 px-3 py-3">
             <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#20242A] text-sm font-semibold text-white">
               {initial}
@@ -102,16 +105,10 @@ export default function AccountMenu() {
                 {name}
               </p>
               <p className="truncate text-xs text-[var(--muted)]">
-                {user?.email || "Session unavailable"}
+                {user.email || user.phone || "Signed in"}
               </p>
             </div>
           </div>
-
-          <div className="my-1 border-t border-[var(--border)]" />
-
-          <p className="px-3 py-2 text-xs text-[var(--muted)]">
-            {user ? "Signed in" : "Session unavailable"}
-          </p>
 
           <div className="my-1 border-t border-[var(--border)]" />
 

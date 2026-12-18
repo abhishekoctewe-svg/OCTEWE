@@ -13,6 +13,7 @@ type WorkspaceUser = {
   id: string;
   email: string;
   name: string;
+  phone?: string;
 };
 
 const WorkspaceAuthContext =

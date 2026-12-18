@@ -99,6 +99,47 @@ export async function getShippingHistory(
   );
 }
 
+export type ShippingHistorySummary = {
+  batchCount: number;
+  imageCount: number;
+  latest: { id: string; createdAt: number; fileName: string; imageCount: number }[];
+};
+
+export async function getShippingHistorySummary(userId: string): Promise<ShippingHistorySummary> {
+  const db = await openDatabase(userId);
+  try {
+    return await new Promise<ShippingHistorySummary>((resolve, reject) => {
+      const transaction = db.transaction(STORE_NAME, "readonly");
+      const request = transaction.objectStore(STORE_NAME).openCursor();
+      const entries: ShippingHistorySummary["latest"] = [];
+      let imageCount = 0;
+
+      request.onsuccess = () => {
+        const cursor = request.result;
+        if (!cursor) return;
+        const batch = cursor.value as ShippingHistoryBatch | null;
+        if (!batch || typeof batch.id !== "string" || typeof batch.fileName !== "string" ||
+          !Number.isFinite(new Date(batch.createdAt).getTime()) || !Array.isArray(batch.images)) {
+          transaction.abort();
+          return;
+        }
+        const { id, createdAt, fileName, images } = batch;
+        entries.push({ id, createdAt, fileName, imageCount: images.length });
+        imageCount += images.length;
+        cursor.continue();
+      };
+      transaction.oncomplete = () => resolve({
+        batchCount: entries.length,
+        imageCount,
+        latest: entries.sort((a, b) => b.createdAt - a.createdAt).slice(0, 5),
+      });
+      transaction.onerror = transaction.onabort = () => reject(new Error("Shipping history unavailable."));
+    });
+  } finally {
+    db.close();
+  }
+}
+
 export async function saveShippingHistory(
   userId: string,
   batch: ShippingHistoryBatch
