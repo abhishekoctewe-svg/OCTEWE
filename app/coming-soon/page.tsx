@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
+import { AuthSignOut } from "@/components/auth/auth-form";
 
 export const metadata: Metadata = {
   title: "Coming Soon",
@@ -12,13 +13,6 @@ export default async function ComingSoonPage() {
   const { data: { user } } = await supabase.auth.getUser();
 
   if (!user) redirect("/login");
-
-  async function signOut() {
-    "use server";
-    const client = await createClient();
-    await client.auth.signOut();
-    redirect("/login");
-  }
 
   return (
     <main className="flex min-h-screen items-center justify-center bg-[var(--workspace)] px-5 py-12">
@@ -36,7 +30,7 @@ export default async function ComingSoonPage() {
         </h1>
 
         <p className="mx-auto mt-5 max-w-md text-base leading-7 text-[color:var(--muted)]">
-          We're building Octewe to make ecommerce operations simpler, smarter and more automated.
+          We’re building Octewe to make ecommerce operations simpler, smarter and more automated.
           Your workspace is getting ready.
         </p>
 
@@ -45,17 +39,10 @@ export default async function ComingSoonPage() {
         </div>
 
         <p className="mt-4 text-sm text-[color:var(--muted)]">
-          Signed in as {user.email}
+          Signed in as {user.email || (user.phone ? "+" + user.phone.replace(/^\+/, "") : "Octewe account")}
         </p>
 
-        <form action={signOut} className="mt-8">
-          <button
-            type="submit"
-            className="rounded-lg border border-[var(--border-strong)] px-5 py-3 text-sm font-semibold text-[color:var(--foreground)] transition hover:border-[#3285A5] hover:text-[color:var(--feature-text-3285a5)]"
-          >
-            Sign out
-          </button>
-        </form>
+        <div className="mt-8"><AuthSignOut /></div>
       </section>
     </main>
   );

@@ -1,235 +1,293 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { type FormEvent, useEffect, useRef, useState } from "react";
+import Image from "next/image";
 import Link from "next/link";
 import ThemeSwitcher from "@/components/theme-switcher";
-import { useRouter } from "next/navigation";
-import { createClient } from "@/lib/supabase/client";
+import { authDestination } from "@/lib/auth-flow";
+import styles from "./auth-form.module.css";
 
-type AuthFormProps = {
-  mode: "login" | "signup";
+type Mode = "login" | "signup" | "onboarding";
+type SessionResponse = {
+  error?: string;
+  message?: string;
+  next?: string;
+  authorizationUrl?: string;
+  retryAfter?: number;
+  expired?: boolean;
 };
 
-export default function AuthForm({ mode }: AuthFormProps) {
-  const router = useRouter();
-  const [email, setEmail] = useState("");
-  const [password, setPassword] = useState("");
-  const [loading, setLoading] = useState(false);
-  const [resending, setResending] = useState(false);
-  const [message, setMessage] = useState("");
-  const [error, setError] = useState("");
+async function sessionRequest(payload: object): Promise<SessionResponse> {
+  const response = await fetch("/auth/session", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(payload),
+  });
+  const result = await response.json();
+  if (!response.ok && !result.error) return { error: "Unable to continue. Please try again." };
+  return result;
+}
 
-  const isLogin = mode === "login";
+export function AuthSignOut() {
+  const [pending, setPending] = useState(false);
+  const [error, setError] = useState("");
+  async function signOut() {
+    setPending(true);
+    setError("");
+    try {
+      const result = await sessionRequest({ action: "sign-out" });
+      if (result.next) {
+        window.location.replace(result.next);
+        return;
+      }
+      setError(result.error || "Unable to sign out. Please try again.");
+    } catch {
+      setError("Unable to sign out. Please try again.");
+    }
+    setPending(false);
+  }
+  return <div>
+    <button type="button" className={styles.textButton} disabled={pending} onClick={signOut}>{pending ? "Signing out…" : "Sign out"}</button>
+    {error && <p className={styles.error} role="alert">{error}</p>}
+  </div>;
+}
+
+const captchaSiteKey = process.env.NEXT_PUBLIC_OCTEWE_TURNSTILE_SITE_KEY;
+type Turnstile = {
+  render(element: HTMLElement, options: {
+    sitekey: string;
+    callback: (token: string) => void;
+    "expired-callback": () => void;
+    "error-callback": () => void;
+    theme: "auto";
+    size: "flexible";
+  }): string;
+  reset(id: string): void;
+  remove(id: string): void;
+};
+
+function SecurityCheck({ onToken, reset }: { onToken: (value: string) => void; reset: number }) {
+  const root = useRef<HTMLDivElement>(null);
+  const widget = useRef<{ api: Turnstile; id: string } | null>(null);
+  const [failed, setFailed] = useState(false);
 
   useEffect(() => {
-    const params = new URLSearchParams(window.location.search);
-    if (params.get("error") === "confirmation") {
-      setError("Your confirmation link could not be verified. Request a fresh confirmation email below.");
+    if (!captchaSiteKey) return;
+    const win = window as Window & { turnstile?: Turnstile };
+    const sitekey = captchaSiteKey;
+    function render() {
+      if (!root.current || !win.turnstile || widget.current) return;
+      const api = win.turnstile;
+      widget.current = { api, id: api.render(root.current, {
+        sitekey, callback: onToken, "expired-callback": () => onToken(""),
+        "error-callback": () => { onToken(""); setFailed(true); }, theme: "auto", size: "flexible",
+      }) };
     }
-  }, []);
+    function onError() { setFailed(true); }
 
-  async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    setLoading(true);
-    setError("");
+    let script = document.querySelector<HTMLScriptElement>("script[data-octewe-turnstile]");
+    if (!script) {
+      script = document.createElement("script");
+      script.dataset.octeweTurnstile = "";
+      script.src = "https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit";
+      script.async = true;
+      document.head.append(script);
+    }
+    script.addEventListener("load", render);
+    script.addEventListener("error", onError);
+    render();
+    return () => {
+      script.removeEventListener("load", render);
+      script.removeEventListener("error", onError);
+      if (widget.current) widget.current.api.remove(widget.current.id);
+      widget.current = null;
+      onToken("");
+    };
+  }, [onToken]);
+
+  useEffect(() => {
+    if (reset && widget.current) widget.current.api.reset(widget.current.id);
+  }, [reset]);
+
+  return <div><div ref={root} />{failed && <p className={styles.help} role="status">The security check couldn’t load. Reload the page to try again.</p>}</div>;
+}
+
+export default function AuthForm({ mode, next = authDestination(undefined), initialError }: { mode: Mode; next?: string; initialError?: string }) {
+  const [method, setMethod] = useState<"mobile" | "password">(initialError === "confirmation" ? "password" : "mobile");
+  const [phone, setPhone] = useState("");
+  const [email, setEmail] = useState("");
+  const [code, setCode] = useState("");
+  const [sent, setSent] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [deadline, setDeadline] = useState(0);
+  const [clock, setClock] = useState(0);
+  const [message, setMessage] = useState("");
+  const [captchaToken, setCaptchaToken] = useState("");
+  const [captchaReset, setCaptchaReset] = useState(0);
+  const [error, setError] = useState(initialError === "confirmation"
+    ? "That confirmation link couldn’t be verified. You can request a fresh one below."
+    : initialError === "google" ? "Google sign-in couldn’t be completed. Please try again." : "");
+  const inFlight = useRef(false);
+  const otpInput = useRef<HTMLInputElement>(null);
+  const onboarding = mode === "onboarding";
+  const isSignup = mode === "signup";
+  const password = method === "password";
+  const retry = Math.max(0, Math.ceil((deadline - clock) / 1000));
+  const requiresCaptcha = !!captchaSiteKey && (!onboarding || sent);
+
+  useEffect(() => {
+    if (!deadline) return;
+    const timer = window.setInterval(() => {
+      const now = Date.now();
+      setClock(now);
+      if (now >= deadline) window.clearInterval(timer);
+    }, 1000);
+    return () => window.clearInterval(timer);
+  }, [deadline]);
+
+  useEffect(() => {
+    if (sent) otpInput.current?.focus();
+  }, [sent]);
+
+  function resetForm() {
+    setSent(false);
+    setCode("");
+    setDeadline(0);
     setMessage("");
-
-    const supabase = createClient();
-    const normalizedEmail = email.trim().toLowerCase();
-
-    try {
-      if (isLogin) {
-        const { error } = await supabase.auth.signInWithPassword({
-          email: normalizedEmail,
-          password,
-        });
-
-        if (error) throw error;
-
-        const requestedNext = new URLSearchParams(window.location.search).get("next");
-        const defaultNext =
-          process.env.NODE_ENV === "production"
-            ? "/coming-soon"
-            : "/dashboard";
-
-        const allowedRoutes = [
-          "/dashboard",
-          "/catalog-generator",
-          "/shipping-optimizer",
-          "/ai-images",
-          "/product-details",
-          "/coming-soon",
-        ];
-
-        const next =
-          requestedNext && allowedRoutes.includes(requestedNext)
-            ? requestedNext
-            : defaultNext;
-
-        router.replace(next);
-        router.refresh();
-      } else {
-        const { data, error } = await supabase.auth.signUp({
-          email: normalizedEmail,
-          password,
-          options: {
-            emailRedirectTo: `${window.location.origin}/auth/callback?next=/coming-soon`,
-          },
-        });
-
-        if (error) throw error;
-
-        if (data.session) {
-          router.replace("/coming-soon");
-          router.refresh();
-        } else {
-          setMessage("Account created. Check your email to confirm your account. If the link expires, request a fresh one below.");
-        }
-      }
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Something went wrong. Please try again.");
-    } finally {
-      setLoading(false);
-    }
+    setError("");
   }
 
-  async function resendConfirmation() {
-    const normalizedEmail = email.trim().toLowerCase();
-
-    if (!normalizedEmail) {
-      setError("Enter your email address first.");
+  async function run(action: string, fields: object = {}) {
+    if (inFlight.current) return;
+    const usesCaptcha = requiresCaptcha && ["password", "resend-email", "send", "resend"].includes(action);
+    if (usesCaptcha && !captchaToken) {
+      setError("Complete the security check and try again.");
       return;
     }
-
-    setResending(true);
+    inFlight.current = true;
+    setBusy(true);
     setError("");
     setMessage("");
-
     try {
-      const supabase = createClient();
-      const { error } = await supabase.auth.resend({
-        type: "signup",
-        email: normalizedEmail,
-        options: {
-          emailRedirectTo: `${window.location.origin}/auth/callback?next=/coming-soon`,
-        },
-      });
-
-      if (error) throw error;
-
-      setMessage("If this account can receive a confirmation email, a fresh link has been requested. Check your inbox.");
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Unable to resend the email. Please try again.");
+      const result = await sessionRequest({ action, mode, next, ...(usesCaptcha ? { captchaToken } : {}), ...fields });
+      if (result.authorizationUrl || result.next) {
+        window.location.assign(result.authorizationUrl || result.next!);
+        return;
+      }
+      if (result.expired) resetForm();
+      if (result.retryAfter) {
+        const now = Date.now();
+        setClock(now);
+        setDeadline(now + result.retryAfter * 1000);
+      }
+      if (result.error) setError(result.error);
+      else if (action === "send" || action === "resend") {
+        setSent(true);
+        setCode("");
+        if (action === "resend") otpInput.current?.focus();
+      }
+      if (result.message) setMessage(result.message);
+    } catch {
+      setError("Unable to connect. Please try again.");
     } finally {
-      setResending(false);
+      if (usesCaptcha) {
+        setCaptchaToken("");
+        setCaptchaReset((value) => value + 1);
+      }
+      inFlight.current = false;
+      setBusy(false);
     }
   }
 
-  return (
-    <main className="relative flex min-h-screen items-center justify-center bg-[var(--workspace)] px-5 pb-12 pt-20">
-      <div className="absolute right-5 top-5 z-50 sm:right-8 sm:top-8">
-        <ThemeSwitcher />
-      </div>
-      <div className="w-full max-w-md">
-        <Link href="/" className="mb-10 block text-center font-[var(--font-manrope)] text-3xl font-bold tracking-tight text-[color:var(--foreground)]">
-          octewe<span className="text-[color:var(--feature-text-3285a5)]">.</span>
-        </Link>
+  function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const fields = Object.fromEntries(new FormData(event.currentTarget));
+    void run(password ? "password" : sent ? "verify" : "send", fields);
+  }
 
-        <section className="rounded-2xl border border-[var(--border)] bg-[var(--card)] p-8 shadow-sm sm:p-10">
-          <p className="mb-2 text-sm font-medium text-[color:var(--feature-text-3285a5)]">
-            {isLogin ? "WELCOME BACK" : "GET STARTED"}
-          </p>
+  const heading = sent ? "Enter your code" : onboarding ? "Verify your mobile number" : isSignup ? "Create your account" : "Sign in to Octewe";
+  const subheading = sent ? `Enter the six-digit SMS code requested for ${phone}.`
+    : onboarding ? "Add a verified mobile number to finish setting up your Google account."
+    : isSignup ? "Verify your mobile number to get started."
+    : password ? "Use your existing email and password." : "Use a one-time code sent to your mobile.";
 
-          <h1 className="font-[var(--font-lora)] text-3xl font-semibold text-[color:var(--foreground)]">
-            {isLogin ? "Sign in to Octewe" : "Create your account"}
-          </h1>
+  return <main className={styles.page}>
+    <header className={styles.header}>
+      <Link href="/" aria-label="Octewe home" className={styles.brand}>
+        <Image src="/octewe-mark.png" alt="" width={32} height={31} />
+        <span className="octewe-wordmark">octewe</span>
+      </Link>
+      <ThemeSwitcher />
+    </header>
+    <div className={styles.layout}>
+      <section className={styles.card} aria-labelledby="auth-title">
+        <h1 id="auth-title">{heading}</h1>
+        <p className={styles.description}>{subheading}</p>
 
-          <p className="mt-3 text-sm leading-6 text-[color:var(--muted)]">
-            {isLogin
-              ? "Sign in to continue to your Octewe account."
-              : "Create your account to get ready for the Octewe launch."}
-          </p>
+        {mode === "login" && !sent && <div className={styles.methods} role="group" aria-label="Sign-in method">
+          <button type="button" aria-pressed={!password} disabled={busy} onClick={() => { setMethod("mobile"); resetForm(); }}>Mobile OTP</button>
+          <button type="button" aria-pressed={password} disabled={busy} onClick={() => { setMethod("password"); resetForm(); }}>Email &amp; password</button>
+        </div>}
 
-          <form onSubmit={handleSubmit} className="mt-8 space-y-5">
-            <div>
-              <label htmlFor="email" className="mb-2 block text-sm font-medium text-[color:var(--foreground)]">
-                Email address
-              </label>
-              <input
-                id="email"
-                type="email"
-                autoComplete="email"
-                required
-                maxLength={254}
-                value={email}
-                onChange={(event) => setEmail(event.target.value)}
-                placeholder="you@company.com"
-                className="w-full rounded-lg border border-[var(--border-strong)] bg-[var(--card)] px-4 py-3 text-sm text-[color:var(--foreground)] outline-none transition focus:border-[#3285A5] focus:ring-2 focus:ring-[#3285A5]/15"
-              />
-            </div>
-
-            <div>
-              <label htmlFor="password" className="mb-2 block text-sm font-medium text-[color:var(--foreground)]">
-                Password
-              </label>
-              <input
-                id="password"
-                type="password"
-                autoComplete={isLogin ? "current-password" : "new-password"}
-                required
-                minLength={6}
-                value={password}
-                onChange={(event) => setPassword(event.target.value)}
-                placeholder="At least 6 characters"
-                className="w-full rounded-lg border border-[var(--border-strong)] bg-[var(--card)] px-4 py-3 text-sm text-[color:var(--foreground)] outline-none transition focus:border-[#3285A5] focus:ring-2 focus:ring-[#3285A5]/15"
-              />
-            </div>
-
-            {error && (
-              <p role="alert" className="rounded-lg bg-[var(--danger-soft)] p-3 text-sm text-[color:var(--danger)]">
-                {error}
-              </p>
-            )}
-
-            {message && (
-              <p role="status" className="rounded-lg bg-[#3285A5]/10 p-3 text-sm text-[color:var(--foreground)]">
-                {message}
-              </p>
-            )}
-
-            <button
-              type="submit"
-              disabled={loading || resending}
-              className="w-full rounded-lg bg-[#20242A] px-5 py-3.5 text-sm font-semibold text-white transition hover:bg-[#3285A5] disabled:cursor-not-allowed disabled:opacity-60"
-            >
-              {loading ? "Please wait..." : isLogin ? "Sign in" : "Create account"}
-            </button>
-          </form>
-
-          <button
-            type="button"
-            onClick={resendConfirmation}
-            disabled={resending || loading}
-            className="mt-4 w-full text-center text-sm font-semibold text-[color:var(--feature-text-3285a5)] hover:underline disabled:opacity-60"
-          >
-            {resending ? "Requesting new email..." : "Resend confirmation email"}
+        <form className={styles.form} onSubmit={submit} aria-busy={busy}>
+          {sent ? <div className={styles.field}>
+            <label htmlFor="auth-code">Verification code</label>
+            <input ref={otpInput} id="auth-code" name="code" className={styles.otp} type="text" inputMode="numeric" autoComplete="one-time-code"
+              pattern="[0-9]{6}" maxLength={6} placeholder="000000" value={code} onChange={(event) => setCode(event.target.value.replace(/\D/g, ""))} required />
+          </div> : <>
+            {isSignup && <div className={styles.field}>
+              <label htmlFor="auth-name">Full name</label>
+              <input id="auth-name" name="fullName" type="text" autoComplete="name" maxLength={100} placeholder="Your full name" required />
+            </div>}
+            {(isSignup || password) && <div className={styles.field}>
+              <label htmlFor="auth-email">{isSignup ? "Contact email" : "Email address"}</label>
+              <input id="auth-email" name="email" type="email" autoComplete={password ? "username" : "email"} maxLength={254}
+                aria-describedby={isSignup ? "contact-note" : undefined} placeholder="you@example.com" value={email} onChange={(event) => setEmail(event.target.value)} required />
+              {isSignup && <p id="contact-note" className={styles.help}>Used as contact information. It won’t be verified during mobile signup.</p>}
+            </div>}
+            {password ? <div className={styles.field}>
+              <label htmlFor="auth-password">Password</label>
+              <input id="auth-password" name="password" type="password" autoComplete="current-password" required />
+            </div> : <div className={styles.field}>
+              <label htmlFor="auth-phone">Mobile number</label>
+              <input id="auth-phone" name="phone" type="tel" autoComplete="tel" aria-describedby="phone-note"
+                placeholder="+91 98765 43210" maxLength={40} value={phone} onChange={(event) => setPhone(event.target.value)} required />
+              <p id="phone-note" className={styles.help}>Include your country code, such as +91 for India.</p>
+            </div>}
+          </>}
+          {requiresCaptcha && <SecurityCheck onToken={setCaptchaToken} reset={captchaReset} />}
+          {error && <p className={styles.error} role="alert">{error}</p>}
+          {message && <p className={styles.success} role="status">{message}</p>}
+          <button className={styles.primary} type="submit" disabled={busy || (!sent && !password && retry > 0)}>
+            {busy ? "Please wait…" : sent ? "Verify code" : password ? "Sign in" : retry ? `Try again in ${retry}s` : "Send verification code"}
           </button>
+        </form>
 
-          <p className="mt-7 text-center text-sm text-[color:var(--muted)]">
-            {isLogin ? "New to Octewe?" : "Already have an account?"}{" "}
-            <Link
-              href={isLogin ? "/signup" : "/login"}
-              className="font-semibold text-[color:var(--feature-text-3285a5)] hover:underline"
-            >
-              {isLogin ? "Create an account" : "Sign in"}
-            </Link>
-          </p>
-        </section>
-
-        <p className="mt-6 text-center text-xs text-[color:var(--muted)]">
-          © {new Date().getFullYear()} Octewe. All rights reserved.
-        </p>
-      </div>
-    </main>
-  );
+        {sent ? <div className={styles.codeActions}>
+          <button type="button" className={styles.textButton} disabled={busy} onClick={resetForm}>Change number</button>
+          <button type="button" className={styles.textButton} disabled={busy || retry > 0} onClick={() => void run("resend")}>
+            {retry ? `Resend in ${retry}s` : "Resend code"}
+          </button>
+        </div> : <>
+          {password && <button type="button" className={styles.textButton} disabled={busy} onClick={() => void run("resend-email", { email })}>Resend confirmation email</button>}
+          {!onboarding && <>
+            <div className={styles.divider}><span>or</span></div>
+            <button type="button" className={styles.secondary} disabled={busy} onClick={() => void run("google")}>
+              <svg width="18" height="18" viewBox="0 0 48 48" aria-hidden="true">
+                <path fill="#4285f4" d="M46 24.5c0-1.6-.1-3.1-.4-4.5H24v8.5h12.3a10.5 10.5 0 0 1-4.6 6.9V41H39c4.3-3.9 7-9.7 7-16.5Z" />
+                <path fill="#34a853" d="M24 47c6.2 0 11.4-2 15-6l-7.3-5.6a13.9 13.9 0 0 1-20.6-7.3H3.5v5.8A23 23 0 0 0 24 47Z" />
+                <path fill="#fbbc05" d="M11.1 28.1a13.8 13.8 0 0 1 0-8.2v-5.8H3.5a23 23 0 0 0 0 19.8l7.6-5.8Z" />
+                <path fill="#ea4335" d="M24 10.8c3.4 0 6.4 1.2 8.8 3.4l6.5-6.5A22 22 0 0 0 24 1 23 23 0 0 0 3.5 14.1l7.6 5.8a13.7 13.7 0 0 1 12.9-9.1Z" />
+              </svg>
+              Continue with Google
+            </button>
+          </>}
+        </>}
+        <div className={styles.alternative}>{onboarding ? <AuthSignOut /> : <>
+          {isSignup ? "Already have an account?" : "New to Octewe?"}{" "}
+          <Link href={`${isSignup ? "/login" : "/signup"}?next=${encodeURIComponent(next)}`}>{isSignup ? "Sign in" : "Create an account"}</Link>
+        </>}</div>
+      </section>
+    </div>
+  </main>;
 }
