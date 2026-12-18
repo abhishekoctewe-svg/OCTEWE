@@ -180,6 +180,7 @@ export default function AuthForm({ mode, next = authDestination(undefined), init
 }) {
   const [digits, setDigits] = useState(Array<string>(6).fill(""));
   const [visible, setVisible] = useState(false);
+  const [countryCode, setCountryCode] = useState("+91");
   const [busy, setBusy] = useState(false);
   const [retry, setRetry] = useState(retrySeconds);
   const [message, setMessage] = useState(initialMessage || "");
@@ -244,6 +245,44 @@ export default function AuthForm({ mode, next = authDestination(undefined), init
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const fields = Object.fromEntries(new FormData(event.currentTarget));
+    setError("");
+
+    if (contactFields) {
+      const fullName = String(fields.fullName || "").trim();
+      const rawPhone = String(fields.phone || "").trim();
+      const localPhone = rawPhone.replace(/[\s()-]/g, "");
+
+      if (fullName.length < 2) {
+        setError("Please enter your full name.");
+        document.getElementById("auth-name")?.focus();
+        return;
+      }
+
+      const phone = localPhone.startsWith("+")
+        ? localPhone
+        : countryCode + localPhone;
+
+      if (!/^\+[1-9]\d{7,14}$/.test(phone) ||
+          (phone.startsWith("+91") && !/^\+91[6-9]\d{9}$/.test(phone))) {
+        setError(phone.startsWith("+91")
+          ? "Please enter a valid 10-digit Indian mobile number."
+          : "Please enter a valid mobile number with country code.");
+        document.getElementById("auth-phone")?.focus();
+        return;
+      }
+
+      fields.phone = phone;
+      fields.fullName = fullName;
+    }
+
+    if (confirmPassword) {
+      const password = String(fields.password || "");
+      if (password.length < 8 || new TextEncoder().encode(password).length > 72) {
+        setError("Use at least 8 characters and no more than 72 bytes for your password.");
+        document.getElementById("auth-password")?.focus();
+        return;
+      }
+    }
     if (confirmPassword && fields.password !== fields.confirmPassword) {
       setError("The passwords don’t match.");
       return;
@@ -274,9 +313,26 @@ export default function AuthForm({ mode, next = authDestination(undefined), init
             </div>
             <div className={styles.field}>
               <label htmlFor="auth-phone">Mobile number</label>
-              <input id="auth-phone" name="phone" type="tel" autoComplete="tel" aria-describedby="phone-note"
-                placeholder="+91 98765 43210" maxLength={40} required />
-              <p id="phone-note" className={styles.help}>Include your country code. This is used as contact information.</p>
+              <div className={styles.phoneField}>
+                <select
+                  aria-label="Country calling code"
+                  value={countryCode}
+                  onChange={(event) => setCountryCode(event.target.value)}
+                >
+                  <option value="+91">IN +91</option>
+                  <option value="+1">US/CA +1</option>
+                  <option value="+44">UK +44</option>
+                  <option value="+61">AU +61</option>
+                  <option value="+971">UAE +971</option>
+                  <option value="+65">SG +65</option>
+                  <option value="+64">NZ +64</option>
+                </select>
+                <input id="auth-phone" name="phone" type="tel"
+                  autoComplete="tel-national" aria-describedby="phone-note"
+                  placeholder={countryCode === "+91" ? "10-digit mobile number" : "Mobile number"}
+                  maxLength={40} required />
+              </div>
+              <p id="phone-note" className={styles.help}>For contact information only. No SMS verification. Other countries can enter their full international number.</p>
             </div>
           </>}
           {(login || signup || mode === "forgot") && <div className={styles.field}>
@@ -289,7 +345,16 @@ export default function AuthForm({ mode, next = authDestination(undefined), init
               <input id="auth-password" name="password" type={visible ? "text" : "password"}
                 autoComplete={login ? "current-password" : "new-password"} minLength={confirmPassword ? 8 : undefined} required />
               <button type="button" aria-controls="auth-password" aria-pressed={visible}
-                onClick={() => setVisible(!visible)}>{visible ? "Hide" : "Show"} password</button>
+                aria-label={visible ? "Hide password" : "Show password"}
+                  onClick={() => setVisible(!visible)}>
+                  <svg width="19" height="19" viewBox="0 0 24 24"
+                    fill="none" stroke="currentColor" strokeWidth="1.7"
+                    strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                    <path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7-10-7-10-7Z" />
+                    <circle cx="12" cy="12" r="3" />
+                    {visible && <path d="m3 3 18 18" />}
+                  </svg>
+                </button>
             </div>
           </div>}
           {confirmPassword && <div className={styles.field}>

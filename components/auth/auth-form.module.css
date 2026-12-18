@@ -87,3 +87,51 @@
 .passwordField button:hover, .forgot:hover { text-decoration: underline; }
 .forgot { justify-self: end; }
 .codeActions > a { display: inline-flex; align-items: center; }
+
+
+/* Auth contact input refinement */
+.phoneField {
+  display: grid;
+  grid-template-columns: 106px minmax(0, 1fr);
+  gap: 8px;
+  min-width: 0;
+}
+
+.phoneField select {
+  width: 100%;
+  min-width: 0;
+  height: 47px;
+  padding: 8px;
+  border: 1px solid var(--auth-border);
+  border-radius: 7px;
+  background: var(--card);
+  color: var(--auth-ink);
+  font-family: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.passwordField {
+  position: relative;
+  display: block;
+}
+
+.passwordField input {
+  padding-right: 48px;
+}
+
+.passwordField button {
+  position: absolute;
+  right: 4px;
+  top: 2px;
+  width: 42px;
+  min-height: 42px;
+  display: grid;
+  place-items: center;
+  color: var(--auth-copy);
+  border-radius: 5px;
+}
+
+.passwordField button:hover {
+  background: var(--auth-tint);
+}
