@@ -55,7 +55,8 @@ export async function POST(request: Request) {
     if (count > choices.maxCount) {
       return failure(`These details support ${choices.maxCount} distinct variations. Choose fewer or add more product facts.`, 400);
     }
-    if (!process.env.OPENAI_API_KEY) return failure("Catalog generation is temporarily unavailable.", 503);
+    const apiKey = process.env.OPENAI_API_KEY?.trim();
+    if (!apiKey) return failure("Catalog generation is temporarily unavailable.", 503);
     if (pendingAccounts.has(access.user.id)) return failure("A catalog request is already running. Wait for it to finish.", 409);
 
     pendingAccounts.add(access.user.id);
@@ -64,7 +65,7 @@ export async function POST(request: Request) {
       if (limited) return limited;
       if (request.signal.aborted) return failure("Catalog generation was canceled.", 499);
 
-      const openai = new OpenAI({ apiKey: process.env.OPENAI_API_KEY, timeout: 25000, maxRetries: 0 });
+      const openai = new OpenAI({ apiKey, timeout: 25000, maxRetries: 0 });
       const response = await openai.responses.create({
         model: "gpt-6-luna",
         reasoning: { effort: "none" },

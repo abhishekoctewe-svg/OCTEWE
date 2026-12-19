@@ -13,9 +13,10 @@ const env = {
   SUPABASE_AUTH_LIMITER_KEY: "fixture-privileged", OCTEWE_EMAIL_API_KEY: "fixture-mail",
   OCTEWE_EMAIL_FROM: "Octewe <fixture@example.invalid>", OCTEWE_EMAIL_API_URL: provider + "/mail",
   OCTEWE_GOOGLE_AUTH_ENABLED: "true", NEXT_PUBLIC_OCTEWE_TURNSTILE_SITE_KEY: "",
-  OPENAI_API_KEY: "fixture-disabled",
   OPENAI_BASE_URL: provider + "/deny-openai",
 };
+delete env.OPENAI_API_KEY;
+delete env.OPENAI_ADMIN_KEY;
 const users = new Map(), sessions = new Map(), proofs = new Map(), nativeCodes = new Map(), delivery = new Map(), throttles = new Map();
 const now = () => new Date().toISOString();
 const newCode = () => String(randomInt(100000, 1000000));
@@ -110,8 +111,15 @@ const mock = http.createServer(async (req, res) => {
   if (path.startsWith("/rest/v1/rpc/")) return handleRpc(req, res, path.split("/").at(-1), body, active);
   if (path === "/mail") {
     assert.equal(req.headers.authorization, "Bearer fixture-mail");
+    assert.equal(body.subject, "Your Octewe sign-in code");
     const code = body.text.match(/\b[0-9]{6}\b/)?.[0];
     assert(code);
+    assert(body.html.includes(`>${code}</p>`));
+    assert(body.html.includes("bgcolor=\"#20242A\"") && body.html.includes("bgcolor=\"#FFFFFF\""));
+    assert(body.html.includes("Team Octewe") && body.text.includes("Team Octewe"));
+    assert(body.html.includes("five minutes") && body.text.includes("five minutes"));
+    assert(body.html.includes(body.to[0] === google.user.email ? "Google sign-in" : "Verify your Octewe sign-in"));
+    assert(!/<(?:img|a|script)\b/i.test(body.html));
     delivery.set(body.to[0], code);
     return reply(res, 200, { id: randomUUID() });
   }
@@ -180,7 +188,7 @@ function jar() {
       const item = cookie.split(";")[0], eq = item.indexOf("="), name = item.slice(0, eq), value = item.slice(eq + 1);
       if (value) cookies.set(name, value); else cookies.delete(name);
     }
-    return { status: response.status, cookies: response.headers.getSetCookie(),
+    return { status: response.status, cookies: response.headers.getSetCookie(), cache: response.headers.get("cache-control"),
       location: response.headers.has("location") ? new URL(response.headers.get("location"), app).href : null,
       body: response.headers.get("content-type")?.includes("json") ? await response.json() : await response.text() };
   };
@@ -208,6 +216,7 @@ try {
   assert.equal((await signup(endpoint, fields, "https://untrusted.invalid")).status, 403);
   assert.equal((await signup(endpoint, { ...fields, phone: "123" })).status, 400);
   assert.equal((await signup(endpoint, { ...fields, confirmPassword: "wrong" })).status, 400);
+  assert.equal((await signup(endpoint, { ...fields, password: "é".repeat(37), confirmPassword: "é".repeat(37) })).status, 400);
   const started = await signup(endpoint, fields);
   assert.equal(started.status, 200);
   assert.match(started.cookies.find((cookie) => cookie.startsWith("octewe-email-flow=")), /HttpOnly/i);
@@ -227,10 +236,16 @@ try {
   assert.deepEqual(bad.body, absent.body);
   const pw = await login(endpoint, password);
   assert.match(pw.body.next, /^\/auth\/verify/);
-  assert.match((await login("/dashboard")).location, /\/auth\/verify/);
+  if (!dev) assert(pw.cookies.some((cookie) => /^sb-.*auth-token/i.test(cookie) && /; secure(?:;|$)/i.test(cookie)));
+  const beforeProof = await login("/dashboard");
+  assert.match(beforeProof.location, /\/auth\/verify/);
+  assert.match(beforeProof.cache, /private, no-store/);
   const api = await login("/api/generate-catalog", {});
   assert.equal(api.status, 403);
   if (dev) assert.match(api.body.error, /Complete email verification/);
+  const imageApi = await login("/api/ai-images/generate", {});
+  assert.equal(imageApi.status, 403);
+  if (dev) assert.match(imageApi.body.error, /Complete email verification/);
   let current = delivery.get(legacy.user.email);
   assert.equal((await login(endpoint, { action: "verify", code: current === "000000" ? "000001" : "000000" })).status, 400);
   assert.equal((await login(endpoint, { action: "resend" })).status, 429);
@@ -246,6 +261,15 @@ try {
   // The mock resets only the application-wide attempt bucket between independent scenarios.
   throttles.delete("verify" + createHmac("sha256", hmac).update("email:" + legacy.user.email).digest("hex"));
   assert.equal((await login(endpoint, { action: "verify", code: current })).body.next, dev ? "/dashboard" : "/coming-soon");
+  const missingImageKey = await login("/api/ai-images/generate", {});
+  assert.equal(missingImageKey.status, dev ? 503 : 403);
+  if (dev) {
+    assert.equal(missingImageKey.body.error, "Image generation is temporarily unavailable.");
+    const missingCatalogKey = await login("/api/generate-catalog", {
+      product: { productName: "Fixture mug", genericName: "Mug", color: "White" },
+    });
+    assert.equal(missingCatalogKey.status, 503);
+  }
   assert.equal((await login("/coming-soon")).status, 200);
   assert.match((await other("/dashboard")).location, /\/auth\/verify/);
   assert.match(await login("/coming-soon").then((r) => r.body), /seller@example.invalid/);
@@ -273,6 +297,7 @@ try {
   assert.equal((await recovery(endpoint, { ...password, password: "new fixture password" })).status, 200);
   assert.equal(users.get(legacy.user.email).user.id, legacy.user.id);
   assert(!calls.includes("/auth/v1/otp"));
+  assert(!calls.some((path) => path.startsWith("/deny-openai")));
   console.log("Loopback signup, password and Google email checks, recovery, session swapping, expiry, replay, resend cooldown, existing accounts and protected APIs passed.");
 
   if (process.argv.includes("--browser")) {

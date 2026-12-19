@@ -9,6 +9,6 @@ export const metadata: Metadata = {
 
 export default async function LoginPage({ searchParams }: PageProps<"/login">) {
   const { next, error, reset } = await searchParams;
-  return <AuthForm mode="login" next={authDestination(next)} initialError={error === "google" ? "Google sign-in couldn’t be completed. Please try again." : error === "confirmation" ? "Sign in or request a new email verification code." : undefined}
+  return <AuthForm mode="login" next={authDestination(next)} googleEnabled={process.env.OCTEWE_GOOGLE_AUTH_ENABLED === "true"} initialError={error === "google" ? "Google sign-in couldn’t be completed. Please try again." : error === "confirmation" ? "Sign in or request a new email verification code." : undefined}
     initialMessage={reset === "success" ? "Password updated. Sign in with your new password." : undefined} />;
 }
