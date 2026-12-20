@@ -1,0 +1,9 @@
+[build]
+  command = "node scripts/check-netlify-staging.mjs && npm run build"
+  publish = ".next"
+
+[build.environment]
+  NODE_VERSION = "22"
+  OCTEWE_GOOGLE_AUTH_ENABLED = "false"
+
+# Netlify installs its maintained Next.js OpenNext adapter automatically.

@@ -1,4 +1,9 @@
 {
-  "git": { "deploymentEnabled": { "staging-auth-release-20261219": false } },
+  "git": {
+    "deploymentEnabled": {
+      "staging-auth-release-20261219": false,
+      "staging-auth-netlify-20261219": false
+    }
+  },
   "buildCommand": "node scripts/check-auth-staging.mjs --preview && npm run build"
 }
