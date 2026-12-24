@@ -8,5 +8,5 @@ export const metadata: Metadata = {
 };
 
 export default async function SignupPage({ searchParams }: PageProps<"/signup">) {
-  return <AuthForm mode="signup" next={authDestination((await searchParams).next)} />;
+  return <AuthForm mode="signup" next={authDestination((await searchParams).next)} googleEnabled={process.env.OCTEWE_GOOGLE_AUTH_ENABLED === "true"} />;
 }

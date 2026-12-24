@@ -1,18 +1,19 @@
 import type { Metadata } from "next";
 import Image from "next/image";
-import Link from "next/link";
+import MarketingFooter from "./marketing-footer";
 import { DemoButton, Icon, type IconName, MarketingHeader, WaitlistForm } from "./marketing-interactions";
 import styles from "./marketing.module.css";
 
 export const metadata: Metadata = {
   title: { absolute: "Octewe — AI product content for online sellers" },
   description: "Prepare product catalogs, listing details, and product images in one AI workspace. Join the Octewe early access list.",
+  alternates: { canonical: "/" },
 };
 
 const features = [
   { id: "ai-product-images", title: "AI Product Images", icon: "images", status: "Separate plan · Pre-launch", text: "Use AI Image Studio to create product image variations for your listings from a photo of the item you sell." },
   { id: "catalog-generator", title: "Catalog Generator", icon: "catalog", status: "Standalone tool", text: "Turn product inputs into a draft catalog with a title, description, and category-specific attributes." },
-  { id: "shipping-optimizer", title: "Shipping Optimizer", icon: "truck", status: "Standalone tool", text: "Compare image variations for shipping review. Final shipping charges depend on your marketplace and shipment." },
+  { id: "shipping-optimizer", title: "Shipping Optimizer", icon: "truck", status: "Standalone tool", text: "Prepare listing images in your browser, compare variations, and export the images you select." },
   { id: "product-details", title: "Product Details", icon: "details", status: "Part of Catalog Generator", text: "Capture product attributes, inventory information, and category-specific fields as you build your catalog." },
 ] as const;
 
@@ -33,16 +34,8 @@ const faqs = [
   { question: "How much does Octewe cost?", answer: "The main Octewe subscription is ₹349 per month and includes Shipping Optimizer. A separate AI Image Studio plan is proposed at ₹499 per month. Billing is still in pre-launch." },
   { question: "Can I connect my marketplace account?", answer: "Meesho integration is paused. Amazon and Flipkart integrations are planned. You can prepare listing content independently of a marketplace connection and publish it yourself." },
   { question: "Do I need an account to get started?", answer: "You can explore the demo and join the waitlist with your email. An Octewe account is required for workspace access, which is currently restricted during pre-launch." },
-  { question: "Will Shipping Optimizer reduce my shipping charges?", answer: "Shipping Optimizer helps you prepare and compare product image variations. Final charges depend on how the marketplace calculates shipping for your product and shipment." },
+  { question: "Will Shipping Optimizer reduce my shipping charges?", answer: "Shipping Optimizer prepares listing images. Final shipping charges depend on the marketplace’s rules and your shipment details." },
   { id: "support", question: "Where can I get support?", answer: "A public support channel is pending. You can find current workspace access, pricing, and integration information here and join the waitlist for launch updates." },
-];
-
-const footer = [
-  { name: "Product", links: [["Features", "#features"], ["Marketplaces", "#marketplaces"], ["Pricing", "#pricing"]] },
-  { name: "Resources", links: [["How it works", "#how-it-works"], ["FAQs", "#faq"]] },
-  { name: "Company", links: [["About Octewe", "#about"], ["Early access", "#early-access"]] },
-  { name: "Support", links: [["Support availability", "#support"], ["Login", "/login"]] },
-  { name: "Legal", links: [["Terms & privacy status", "#legal"]] },
 ];
 
 type FeatureId = (typeof features)[number]["id"];
@@ -243,12 +236,6 @@ export default function HomePage() {
         </div>
       </section>
     </main>
-    <footer className={styles.footer}>
-      <div className={`${styles.shell} ${styles.footerGrid}`}>
-        <div><Link className={styles.brand} href="/" aria-label="Octewe home"><Image src="/octewe-mark.png" alt="" width={30} height={29} /><span className="octewe-wordmark">octewe</span></Link><p>AI workspace for online sellers.</p></div>
-        {footer.map(({ name, links }) => <nav aria-label={`Footer ${name}`} key={name}><h2>{name}</h2><ul>{links.map(([label, target]) => <li key={label}><a href={target}>{label}</a></li>)}</ul></nav>)}
-      </div>
-      <div className={`${styles.shell} ${styles.footerBottom}`}><p>© 2026 Octewe</p><p id="legal">Terms of use and privacy policy are pending publication.</p></div>
-    </footer>
+    <MarketingFooter homepage />
   </div>;
 }

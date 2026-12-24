@@ -4,23 +4,31 @@ import { authStepPath } from "@/lib/auth-flow";
 import { emailSessionStatus } from "@/lib/email-session";
 
 export async function proxy(request: NextRequest) {
-  
-  let response = NextResponse.next({ request });
+  const privateResponse = { "Cache-Control": "private, no-store" };
+  let response = NextResponse.next({ request, headers: privateResponse });
+
+  function redirect(url: URL) {
+    const redirected = NextResponse.redirect(url, { headers: privateResponse });
+    response.cookies.getAll().forEach((cookie) => redirected.cookies.set(cookie));
+    return redirected;
+  }
 
   const supabase = createServerClient(
     process.env.NEXT_PUBLIC_SUPABASE_URL!,
     process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY!,
     {
+      cookieOptions: { secure: process.env.NODE_ENV === "production" },
       cookies: {
         getAll() {
           return request.cookies.getAll();
         },
-        setAll(cookiesToSet) {
+        setAll(cookiesToSet, headers) {
           cookiesToSet.forEach(({ name, value }) => {
             request.cookies.set(name, value);
           });
 
-          response = NextResponse.next({ request });
+          response = NextResponse.next({ request, headers: privateResponse });
+          Object.entries(headers).forEach(([key, value]) => response.headers.set(key, value));
 
           cookiesToSet.forEach(({ name, value, options }) => {
             response.cookies.set(name, value, options);
@@ -39,18 +47,12 @@ export async function proxy(request: NextRequest) {
     loginUrl.pathname = "/login";
     loginUrl.searchParams.set("next", request.nextUrl.pathname);
 
-    const redirectResponse = NextResponse.redirect(loginUrl);
-    response.cookies.getAll().forEach((cookie) => {
-      redirectResponse.cookies.set(cookie);
-    });
-    return redirectResponse;
+    return redirect(loginUrl);
   }
 
   const status = await emailSessionStatus(supabase);
   if (status !== "verified") {
-    const onboarding = NextResponse.redirect(new URL(authStepPath(status === "profile" ? "profile" : "verify", request.nextUrl.pathname), request.url));
-    response.cookies.getAll().forEach((cookie) => onboarding.cookies.set(cookie));
-    return onboarding;
+    return redirect(new URL(authStepPath(status === "profile" ? "profile" : "verify", request.nextUrl.pathname), request.url));
   }
 
   if (
@@ -61,11 +63,7 @@ export async function proxy(request: NextRequest) {
     comingSoonUrl.pathname = "/coming-soon";
     comingSoonUrl.search = "";
 
-    const redirectResponse = NextResponse.redirect(comingSoonUrl);
-    response.cookies.getAll().forEach((cookie) => {
-      redirectResponse.cookies.set(cookie);
-    });
-    return redirectResponse;
+    return redirect(comingSoonUrl);
   }
 
   return response;
@@ -74,6 +72,7 @@ export async function proxy(request: NextRequest) {
 export const config = {
   matcher: [
     "/dashboard/:path*",
+    "/account-settings/:path*",
     "/catalog-generator/:path*",
     "/shipping-optimizer/:path*",
     "/ai-images/:path*",

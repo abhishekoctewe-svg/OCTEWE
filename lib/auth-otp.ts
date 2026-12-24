@@ -2,6 +2,7 @@ import "server-only";
 import { createHmac, randomInt, randomUUID, timingSafeEqual } from "node:crypto";
 import { createClient, type Session, type User } from "@supabase/supabase-js";
 import { normalizeContactEmail } from "./auth-flow";
+import { signInEmail } from "./auth-email";
 
 export const otpCookie = "octewe-email-flow";
 export const resendSeconds = 60;
@@ -83,7 +84,7 @@ function emailSessionArgs(flow: AuthFlow) {
   return { p_session: flow.sessionId, p_user: flow.userId, p_email: flow.email, p_operation: flow.purpose };
 }
 
-async function deliverCode(email: string, code: string) {
+async function deliverCode(email: string, code: string, method: "password" | "google") {
   const apiKey = process.env.OCTEWE_EMAIL_API_KEY;
   const from = process.env.OCTEWE_EMAIL_FROM;
   if (!apiKey || !from) throw Error("Email delivery is unavailable");
@@ -91,7 +92,7 @@ async function deliverCode(email: string, code: string) {
   const result = await fetch(endpoint, {
     method: "POST",
     headers: { Authorization: "Bearer " + apiKey, "Content-Type": "application/json", "Idempotency-Key": randomUUID() },
-    body: JSON.stringify({ from, to: [email], subject: "Your Octewe sign-in code", text: "Your Octewe sign-in code is " + code + ". It expires in five minutes. If you didn’t request it, you can ignore this email." }),
+    body: JSON.stringify({ from, to: [email], ...signInEmail(code, method) }),
     cache: "no-store",
     signal: AbortSignal.timeout(7000),
   });
@@ -99,6 +100,7 @@ async function deliverCode(email: string, code: string) {
 }
 
 export async function sendSessionCode(flow: AuthFlow) {
+  if (flow.purpose !== "password" && flow.purpose !== "google") throw new Error("Invalid sign-in method.");
   const retry = await quota("send", flow.email);
   if (retry) return retry;
   const code = String(randomInt(100000, 1000000));
@@ -107,7 +109,7 @@ export async function sendSessionCode(flow: AuthFlow) {
   });
   if (error || !Number.isSafeInteger(data) || data < 0) throw Error("Unable to issue email challenge");
   if (data > 0) return data as number;
-  await deliverCode(flow.email, code);
+  await deliverCode(flow.email, code, flow.purpose);
   return 0;
 }
 

@@ -13,6 +13,8 @@ type WorkspaceUser = {
   id: string;
   email: string;
   name: string;
+  profileName: string;
+  contactPhone: string;
   phone?: string;
 };
 

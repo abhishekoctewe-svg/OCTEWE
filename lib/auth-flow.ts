@@ -1,5 +1,5 @@
 const destinations = new Set([
-  "/dashboard", "/catalog-generator", "/shipping-optimizer",
+  "/dashboard", "/account-settings", "/catalog-generator", "/shipping-optimizer",
   "/ai-images", "/product-details", "/coming-soon",
 ]);
 

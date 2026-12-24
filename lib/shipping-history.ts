@@ -1,102 +1,108 @@
-export type HistoryImage = {
+type HistoryImageMetadata = {
   id: string;
   variation: number;
   title?: string;
   mimeType: string;
   sizeBytes?: number;
-  dataUrl: string;
 };
+
+export type HistoryImage = HistoryImageMetadata & (
+  | { blob: Blob; thumbnail?: Blob; dataUrl?: never }
+  | { dataUrl: string; blob?: never; thumbnail?: never }
+);
 
 export type ShippingHistoryBatch = {
   id: string;
   createdAt: number;
   fileName: string;
   originalFile: Blob;
-  originalPreview: string;
   mode: "product" | "model";
   variationCount: number;
+  cutout?: Blob;
+  treatment?: "cutout" | "original";
   images: HistoryImage[];
 };
 
+export const MAX_HISTORY_BATCHES = 20;
+export const MAX_HISTORY_BYTES = 80 * 1024 * 1024;
+
 const DB_PREFIX = "octewe-shipping-history-v2";
-
-function getDatabaseName(userId: string): string {
-  if (!/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i.test(userId)) {
-    throw new Error("An authenticated account is required.");
-  }
-
-  return `${DB_PREFIX}-${userId}`;
-}
 const STORE_NAME = "batches";
-const DB_VERSION = 1;
-const MAX_BATCHES = 20;
 
 function openDatabase(userId: string): Promise<IDBDatabase> {
+  if (!/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i.test(userId)) {
+    return Promise.reject(new Error("An authenticated account is required."));
+  }
   return new Promise((resolve, reject) => {
-    const request = indexedDB.open(getDatabaseName(userId), DB_VERSION);
-
-    request.onupgradeneeded = () => {
-      const db = request.result;
-
-      if (!db.objectStoreNames.contains(STORE_NAME)) {
-        db.createObjectStore(STORE_NAME, {
-          keyPath: "id",
-        });
-      }
-    };
-
+    const request = indexedDB.open(`${DB_PREFIX}-${userId}`, 1);
+    request.onupgradeneeded = () => request.result.createObjectStore(STORE_NAME, { keyPath: "id" });
     request.onsuccess = () => {
-      const db = request.result;
-      db.onversionchange = () => db.close();
-      resolve(db);
+      request.result.onversionchange = () => request.result.close();
+      resolve(request.result);
     };
-
-    request.onerror = () =>
-      reject(request.error || new Error("History database unavailable."));
-
-    request.onblocked = () =>
-      reject(new Error("History database is blocked by another tab."));
+    request.onerror = () => reject(request.error ?? new Error("History database unavailable."));
+    request.onblocked = () => reject(new Error("Local history is blocked by another tab."));
   });
 }
 
-async function runTransaction<T>(
-  userId: string,
-  mode: IDBTransactionMode,
-  action: (store: IDBObjectStore) => IDBRequest<T>
+async function withHistory<T>(
+  userId: string, mode: IDBTransactionMode,
+  action: (store: IDBObjectStore) => () => T,
 ): Promise<T> {
   const db = await openDatabase(userId);
-
   try {
-    return await new Promise<T>((resolve, reject) => {
-      const transaction = db.transaction(STORE_NAME, mode);
-      const store = transaction.objectStore(STORE_NAME);
-      const request = action(store);
-
-      transaction.oncomplete = () => resolve(request.result);
-
-      transaction.onerror = () =>
-        reject(transaction.error || request.error);
-
-      transaction.onabort = () =>
-        reject(transaction.error || new Error("History transaction aborted."));
+    return await new Promise((resolve, reject) => {
+      const tx = db.transaction(STORE_NAME, mode);
+      const result = action(tx.objectStore(STORE_NAME));
+      tx.oncomplete = () => resolve(result());
+      tx.onabort = () => reject(tx.error ?? new Error("Local history operation could not finish."));
     });
   } finally {
     db.close();
   }
 }
 
-export async function getShippingHistory(
-  userId: string
-): Promise<ShippingHistoryBatch[]> {
-  const batches = await runTransaction(
-    userId,
-    "readonly",
-    (store) => store.getAll()
-  ) as ShippingHistoryBatch[];
+function withCursor(store: IDBObjectStore, visit: (batch: ShippingHistoryBatch) => void, done?: () => void) {
+  const request = store.openCursor();
+  request.onsuccess = () => {
+    const cursor = request.result;
+    if (cursor) {
+      visit(cursor.value);
+      cursor.continue();
+    } else {
+      done?.();
+    }
+  };
+}
 
-  return batches.sort(
-    (a, b) => b.createdAt - a.createdAt
-  );
+export type ShippingHistoryEntry = {
+  id: string;
+  createdAt: number;
+  fileName: string;
+  mode: ShippingHistoryBatch["mode"];
+  imageCount: number;
+  variationCount: number;
+};
+
+export async function listShippingHistory(userId: string): Promise<ShippingHistoryEntry[]> {
+  return withHistory(userId, "readonly", (store) => {
+    const entries: ShippingHistoryEntry[] = [];
+    withCursor(store, (batch) => {
+      const { id, createdAt, fileName, mode, variationCount, images } = batch;
+      if (typeof id === "string" && typeof fileName === "string" &&
+          Number.isFinite(new Date(createdAt).getTime()) && Array.isArray(images)) {
+        entries.push({ id, createdAt, fileName, mode, variationCount, imageCount: images.length });
+      }
+    });
+    return () => entries.sort((a, b) => b.createdAt - a.createdAt);
+  });
+}
+
+export async function getShippingHistoryBatch(userId: string, id: string) {
+  return withHistory(userId, "readonly", (store) => {
+    const request: IDBRequest<ShippingHistoryBatch | undefined> = store.get(id);
+    return () => request.result;
+  });
 }
 
 export type ShippingHistorySummary = {
@@ -106,97 +112,56 @@ export type ShippingHistorySummary = {
 };
 
 export async function getShippingHistorySummary(userId: string): Promise<ShippingHistorySummary> {
-  const db = await openDatabase(userId);
-  try {
-    return await new Promise<ShippingHistorySummary>((resolve, reject) => {
-      const transaction = db.transaction(STORE_NAME, "readonly");
-      const request = transaction.objectStore(STORE_NAME).openCursor();
-      const entries: ShippingHistorySummary["latest"] = [];
-      let imageCount = 0;
-
-      request.onsuccess = () => {
-        const cursor = request.result;
-        if (!cursor) return;
-        const batch = cursor.value as ShippingHistoryBatch | null;
-        if (!batch || typeof batch.id !== "string" || typeof batch.fileName !== "string" ||
-          !Number.isFinite(new Date(batch.createdAt).getTime()) || !Array.isArray(batch.images)) {
-          transaction.abort();
-          return;
-        }
-        const { id, createdAt, fileName, images } = batch;
-        entries.push({ id, createdAt, fileName, imageCount: images.length });
-        imageCount += images.length;
-        cursor.continue();
-      };
-      transaction.oncomplete = () => resolve({
-        batchCount: entries.length,
-        imageCount,
-        latest: entries.sort((a, b) => b.createdAt - a.createdAt).slice(0, 5),
-      });
-      transaction.onerror = transaction.onabort = () => reject(new Error("Shipping history unavailable."));
-    });
-  } finally {
-    db.close();
-  }
+  const entries = await listShippingHistory(userId);
+  return {
+    batchCount: entries.length,
+    imageCount: entries.reduce((sum, batch) => sum + batch.imageCount, 0),
+    latest: entries.slice(0, 5).map(({ id, createdAt, fileName, imageCount }) => ({ id, createdAt, fileName, imageCount })),
+  };
 }
 
-export async function saveShippingHistory(
-  userId: string,
-  batch: ShippingHistoryBatch
-): Promise<void> {
+function batchBytes(batch: ShippingHistoryBatch) {
+  return (batch.originalFile?.size ?? 0) + (batch.cutout?.size ?? 0) + 1024 +
+    (batch.images ?? []).reduce((total, image) => total +
+      (image.blob ? image.blob.size + (image.thumbnail?.size ?? 0) : 2 * (image.dataUrl?.length ?? 0)), 0);
+}
+
+export async function saveShippingHistory(userId: string, batch: ShippingHistoryBatch): Promise<void> {
   if (!batch.images.length) return;
-
-  const db = await openDatabase(userId);
-
-  try {
-    await new Promise<void>((resolve, reject) => {
-      const transaction = db.transaction(STORE_NAME, "readwrite");
-      const store = transaction.objectStore(STORE_NAME);
-
-      store.put(batch);
-
-      const request = store.getAll();
-
-      request.onsuccess = () => {
-        const batches = request.result as ShippingHistoryBatch[];
-
-        batches.sort((a, b) => b.createdAt - a.createdAt);
-
-        for (const old of batches.slice(MAX_BATCHES)) {
-          store.delete(old.id);
+  const currentBytes = batchBytes(batch);
+  if (currentBytes > MAX_HISTORY_BYTES) throw new Error("This batch is too large for local history.");
+  await withHistory(userId, "readwrite", (store) => {
+    const existing: { id: string; createdAt: number; bytes: number }[] = [];
+    withCursor(store, (entry) => {
+      if (entry.id !== batch.id) existing.push({ id: entry.id, createdAt: entry.createdAt, bytes: batchBytes(entry) });
+    }, () => {
+      existing.sort((a, b) => b.createdAt - a.createdAt);
+      let bytes = currentBytes;
+      let count = 1;
+      for (const entry of existing) {
+        if (count >= MAX_HISTORY_BATCHES || bytes + entry.bytes > MAX_HISTORY_BYTES) {
+          store.delete(entry.id);
+        } else {
+          bytes += entry.bytes;
+          count++;
         }
-      };
-
-      transaction.oncomplete = () => resolve();
-
-      transaction.onerror = () =>
-        reject(transaction.error || new Error("Could not save history."));
-
-      transaction.onabort = () =>
-        reject(transaction.error || new Error("History save aborted."));
+      }
+      store.put(batch);
     });
-  } finally {
-    db.close();
-  }
+    return () => undefined;
+  });
 }
 
-export async function deleteShippingHistory(
-  userId: string,
-  id: string
-): Promise<void> {
-  await runTransaction(
-    userId,
-    "readwrite",
-    (store) => store.delete(id)
-  );
+export async function deleteShippingHistory(userId: string, id: string): Promise<void> {
+  await withHistory(userId, "readwrite", (store) => {
+    store.delete(id);
+    return () => undefined;
+  });
 }
 
-export async function clearShippingHistory(
-  userId: string
-): Promise<void> {
-  await runTransaction(
-    userId,
-    "readwrite",
-    (store) => store.clear()
-  );
+export async function clearShippingHistory(userId: string): Promise<void> {
+  await withHistory(userId, "readwrite", (store) => {
+    store.clear();
+    return () => undefined;
+  });
 }

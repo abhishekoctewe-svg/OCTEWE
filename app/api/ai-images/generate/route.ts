@@ -16,7 +16,7 @@ const MAX_IMAGE_PIXELS = 25000000;
 const MAX_OUTPUT_SIZE = 100 * 1024;
 const allowedTypes = ["image/png", "image/jpeg", "image/webp"];
 
-const openai = new OpenAI({ apiKey: process.env.OPENAI_API_KEY });
+const unavailable = "Image generation is temporarily unavailable.";
 
 function buildPrompt(scene: string) {
   return `
@@ -163,7 +163,7 @@ async function readImage(formData: FormData) {
   return { image, buffer };
 }
 
-async function createProductPlan(buffer: Buffer, mimeType: string, imageCount: number) {
+async function createProductPlan(openai: OpenAI, buffer: Buffer, mimeType: string, imageCount: number) {
   const dataUrl = `data:${mimeType};base64,${buffer.toString("base64")}`;
 
   const response = await openai.chat.completions.create({
@@ -251,22 +251,17 @@ Rules:
 }
 
 export async function POST(request: Request) {
-
   const access = await requireWorkspaceAccess();
 
   if (access.response) {
     return access.response;
   }
-
-
+  const apiKey = process.env.OPENAI_API_KEY?.trim();
+  if (!apiKey) {
+    return NextResponse.json({ success: false, error: unavailable }, { status: 503 });
+  }
   try {
-    if (!process.env.OPENAI_API_KEY) {
-      return NextResponse.json(
-        { success: false, error: "Image generation is not configured." },
-        { status: 500 }
-      );
-    }
-
+    const openai = new OpenAI({ apiKey });
     const contentType =
       request.headers.get("content-type") || "";
 
@@ -321,7 +316,7 @@ export async function POST(request: Request) {
         return planLimitResponse;
       }
 
-      const plan = await createProductPlan(buffer, image.type, imageCount);
+      const plan = await createProductPlan(openai, buffer, image.type, imageCount);
       return NextResponse.json({ success: true, ...plan });
     }
 
@@ -421,6 +416,9 @@ export async function POST(request: Request) {
       images: generated,
     });
   } catch (error) {
+    if (error instanceof OpenAI.AuthenticationError || error instanceof OpenAI.PermissionDeniedError) {
+      return NextResponse.json({ success: false, error: unavailable }, { status: 503 });
+    }
     if (error instanceof ApiRequestError) {
       return NextResponse.json(
         {

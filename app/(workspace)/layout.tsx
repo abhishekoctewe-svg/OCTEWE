@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import { redirect } from "next/navigation";
 import AppShell from "@/components/app-shell";
 import WorkspaceAuthProvider from "@/components/workspace-auth-provider";
+import { normalizePhone } from "@/lib/auth-flow";
 import { getVerifiedWorkspaceUser } from "@/lib/workspace-auth";
 
 export default async function WorkspaceLayout({
@@ -20,7 +21,8 @@ export default async function WorkspaceLayout({
 
   const rawName = [user.user_metadata?.full_name, user.user_metadata?.name]
     .find((value): value is string => typeof value === "string" && Boolean(value.trim()));
-  const name = rawName?.trim().slice(0, 100) || user.email?.split("@")[0] || "Account";
+  const profileName = rawName?.trim().slice(0, 100) || "";
+  const name = profileName || user.email?.split("@")[0] || "Account";
 
   return (
     <WorkspaceAuthProvider
@@ -29,6 +31,8 @@ export default async function WorkspaceLayout({
         id: user.id,
         email: user.email || "",
         name,
+        profileName,
+        contactPhone: normalizePhone(user.user_metadata?.contact_phone) ?? "",
         phone: user.phone && user.phone_confirmed_at ? "+" + user.phone.replace(/^\+/, "") : undefined,
       }}
     >

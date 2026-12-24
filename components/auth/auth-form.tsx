@@ -168,7 +168,7 @@ function GoogleIcon() {
   </svg>;
 }
 
-export default function AuthForm({ mode, next = authDestination(undefined), initialError, initialMessage, initialName, maskedEmail, verificationPurpose, retrySeconds = 0 }: {
+export default function AuthForm({ mode, next = authDestination(undefined), initialError, initialMessage, initialName, maskedEmail, verificationPurpose, retrySeconds = 0, googleEnabled = false }: {
   mode: Mode;
   next?: string;
   initialError?: string;
@@ -177,6 +177,7 @@ export default function AuthForm({ mode, next = authDestination(undefined), init
   maskedEmail?: string;
   verificationPurpose?: string;
   retrySeconds?: number;
+  googleEnabled?: boolean;
 }) {
   const [digits, setDigits] = useState(Array<string>(6).fill(""));
   const [visible, setVisible] = useState(false);
@@ -377,8 +378,10 @@ export default function AuthForm({ mode, next = authDestination(undefined), init
           </button>
         </div>}
         {(login || signup) && <>
-          <div className={styles.divider}><span>or</span></div>
-          <button type="button" className={styles.secondary} disabled={busy} onClick={() => void run("google")}><GoogleIcon /> Continue with Google</button>
+          {googleEnabled && <>
+            <div className={styles.divider}><span>or</span></div>
+            <button type="button" className={styles.secondary} disabled={busy} onClick={() => void run("google")}><GoogleIcon /> Continue with Google</button>
+          </>}
           <p className={styles.alternative}>{signup ? "Already have an account?" : "New to Octewe?"}{" "}
             <Link href={`${signup ? "/login" : "/signup"}?next=${encodeURIComponent(next)}`}>{signup ? "Sign in" : "Create an account"}</Link>
           </p>

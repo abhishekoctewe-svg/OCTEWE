@@ -14,6 +14,7 @@ const lora = Lora({
 });
 
 export const metadata: Metadata = {
+  metadataBase: new URL("https://www.octewe.com"),
   title: {
     default: "Octewe — AI Commerce Operating System",
     template: "%s | Octewe",
