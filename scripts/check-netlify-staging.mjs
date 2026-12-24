@@ -39,6 +39,10 @@ export function checkNetlifyStaging(env) {
   if (env.OCTEWE_GOOGLE_AUTH_ENABLED !== "false" || env.OPENAI_API_KEY?.trim()) {
     issues.push("Google authentication must be disabled and OPENAI_API_KEY must be unset.");
   }
+  if (env.OCTEWE_STAGING_WORKSPACE_ENABLED !== "true") {
+    issues.push("Enable the workspace only for the approved private staging release.");
+  }
+
   return issues;
 }
 

@@ -17,12 +17,3 @@ export function WorkspaceIcon({ name, size = 20 }: { name: WorkspaceIconName; si
     <path d={iconPaths[name]} />
   </svg>;
 }
-
-export const workspaceTools = [
-  { name: "Catalog Generator", href: "/catalog-generator", icon: "catalog", description: "Draft product titles, descriptions, and category-specific attributes." },
-  { name: "Shipping Optimizer", href: "/shipping-optimizer", icon: "truck", description: "Prepare and compare product image variations for shipping review." },
-  { name: "AI Image Studio", href: "/ai-images", icon: "sparkles", description: "Create product image variations from an original photo." },
-  { name: "Product Details", href: "/product-details", icon: "details", description: "Add product information and attributes within Catalog Generator." },
-] as const;
-
-export const workspaceHome = { name: "Dashboard", href: "/dashboard", icon: "home" } as const;

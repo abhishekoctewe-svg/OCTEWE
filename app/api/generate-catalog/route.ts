@@ -1,3 +1,4 @@
+import { generationKey } from "@/lib/workspace-access-policy";
 import OpenAI from "openai";
 import { NextResponse } from "next/server";
 import { ApiRequestError, readLimitedJson } from "@/lib/api-request";
@@ -55,7 +56,7 @@ export async function POST(request: Request) {
     if (count > choices.maxCount) {
       return failure(`These details support ${choices.maxCount} distinct variations. Choose fewer or add more product facts.`, 400);
     }
-    const apiKey = process.env.OPENAI_API_KEY?.trim();
+    const apiKey = generationKey();
     if (!apiKey) return failure("Catalog generation is temporarily unavailable.", 503);
     if (pendingAccounts.has(access.user.id)) return failure("A catalog request is already running. Wait for it to finish.", 409);
 

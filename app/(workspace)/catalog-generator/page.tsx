@@ -12,7 +12,7 @@ import type { CatalogField } from "@/lib/catalog-schema";
 import { WorkspaceIcon } from "@/components/workspace-navigation";
 import styles from "./catalog.module.css";
 
-const steps = ["Category & image", "Product details", "Review & generate", "Catalogs"] as const;
+const steps = ["Select Category", "Product details", "Review & generate", "Catalogs"] as const;
 const imageTypes = ["image/jpeg", "image/png", "image/webp"];
 const maxImageBytes = 10 * 1024 * 1024;
 type DraftImage = { url: string; name: string };
@@ -26,13 +26,21 @@ function isSupportedImage(bytes: Uint8Array, type: string) {
 function OptionField({ label, value, options, onChange, disabled = false }: {
   label: string; value: string; options: readonly string[]; onChange: (value: string) => void; disabled?: boolean;
 }) {
-  return <label className={styles.field}>
-    <span>{label}</span>
-    <select value={value} onChange={(event) => onChange(event.target.value)} disabled={disabled}>
-      <option value="">Select {label.toLowerCase()}</option>
-      {options.map((option) => <option key={option}>{option}</option>)}
-    </select>
-  </label>;
+  return <div className={styles.categoryColumn}>
+    <label className={styles.field}>
+      <span>{label}</span>
+      <select value={value} onChange={(event) => onChange(event.target.value)} disabled={disabled}>
+        <option value="">Select {label.toLowerCase()}</option>
+        {options.map((option) => <option key={option}>{option}</option>)}
+      </select>
+    </label>
+    <div className={styles.categoryList} role="group" aria-label={label}>
+      <p>{label}</p>
+      {options.map((option) => <button type="button" key={option} aria-pressed={option === value}
+        onClick={() => onChange(option)}>{option}</button>)}
+      {!options.length && <span>{disabled ? "Select the previous category" : "No further selection needed"}</span>}
+    </div>
+  </div>;
 }
 
 function ProductField({ field, value, onChange }: { field: CatalogField; value: string; onChange: (value: string) => void }) {
@@ -257,10 +265,9 @@ export default function CatalogGenerator() {
   }
 
   return <div className={styles.workspace}>
-    <header className={styles.header}>
-      <div><p className={styles.eyebrow}>Workspace tool</p><h1>Catalog Generator</h1><p>Prepare product content for manual listing. Marketplace automation is paused.</p></div>
-      {catalogs.length > 0 && step !== 3 && <button className={styles.secondary} type="button" disabled={pending} onClick={() => move(3)}>View saved results</button>}
-    </header>
+    {catalogs.length > 0 && step !== 3 && <header className={styles.header}>
+      <button className={styles.secondary} type="button" disabled={pending} onClick={() => move(3)}>View saved results</button>
+    </header>}
 
     <nav aria-label="Catalog steps" className={styles.steps}>
       <ol>{steps.map((label, index) => <li key={label}>
@@ -271,16 +278,16 @@ export default function CatalogGenerator() {
     </nav>
 
     <section className={styles.panel} aria-labelledby="catalog-step-title">
-      <div className={styles.panelHeading}>
+      <div className={step === 0 ? "sr-only" : styles.panelHeading}>
         <h2 ref={heading} tabIndex={-1} id="catalog-step-title">{steps[step]}</h2>
         {step > 0 && step < 3 && <p>{catalogPathParts(path).join(" / ")}</p>}
       </div>
 
       {step === 0 && <>
         <div className={styles.categoryLayout}>
-          <div>
-            <div className={styles.field}><label htmlFor="catalog-search">Find a category or product</label>
-              <input id="catalog-search" value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Try Sneakers or Cookware" /></div>
+          <div className={styles.picker}>
+            <div className={styles.field}><label htmlFor="catalog-search">Search Category</label>
+              <input id="catalog-search" value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Search category" /></div>
             {search.trim() && <ul className={styles.searchResults} aria-label="Matching category paths">
               {choices.map((choice) => <li key={catalogPathParts(choice).join("\0")}>
                 <button type="button" onClick={() => { setPath(choice); setSearch(""); }}>{catalogPathParts(choice).join(" / ")}</button>
@@ -293,8 +300,8 @@ export default function CatalogGenerator() {
                 onChange={(subCategory) => setPath({ ...path, subCategory, leafCategory: "", selectedProduct: "" })} />
               <OptionField label="Product category" value={path.leafCategory} options={leafOptions} disabled={!leafOptions.length}
                 onChange={(leafCategory) => setPath({ ...path, leafCategory, selectedProduct: "" })} />
-              {productOptions.length > 0 && <OptionField label="Product" value={path.selectedProduct} options={productOptions}
-                onChange={(selectedProduct) => setPath({ ...path, selectedProduct })} />}
+              <OptionField label="Product" value={path.selectedProduct} options={productOptions} disabled={!productOptions.length}
+                onChange={(selectedProduct) => setPath({ ...path, selectedProduct })} />
             </div>
             {complete && <p className={styles.path} role="status">{catalogPathParts(path).join(" / ")}</p>}
           </div>
@@ -303,6 +310,11 @@ export default function CatalogGenerator() {
             const file = event.dataTransfer.files[0];
             if (file) void chooseImage(file);
           }}>
+            {!complete && <div className={styles.selectPrompt}>
+              <span aria-hidden="true">◈</span>
+              <h3>Select a Product</h3>
+              <p>Choose a category path to prepare your product details.</p>
+            </div>}
             <div className={styles.field}>
               <label htmlFor="catalog-image">Product image <small>(optional)</small></label>
               <input id="catalog-image" type="file" accept={imageTypes.join(",")} aria-describedby="catalog-image-help"
@@ -326,6 +338,7 @@ export default function CatalogGenerator() {
         if (!validationError) move(2);
       }}>
         <div className={styles.content}>
+          <h3 className={styles.fieldTitle}>Product &amp; Inventory</h3>
           {renderFields(baseFields)}
           {!!categoryFields(path).length && <div className={styles.formGroup}><h3>Category attributes</h3>{renderFields(categoryFields(path))}</div>}
           {hasApparelSizes(path) && <fieldset className={styles.formGroup}>

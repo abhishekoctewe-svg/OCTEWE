@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { useWorkspaceAuth } from "@/components/workspace-auth-provider";
 import { createClient } from "@/lib/supabase/client";
@@ -12,8 +13,6 @@ export default function AccountMenu() {
   const [error, setError] = useState("");
   const rootRef = useRef<HTMLDivElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
-
-
 
   useEffect(() => {
     if (!open) return;
@@ -111,6 +110,15 @@ export default function AccountMenu() {
           </div>
 
           <div className="my-1 border-t border-[var(--border)]" />
+
+          <Link
+            href="/account-settings"
+            prefetch={false}
+            onClick={() => setOpen(false)}
+            className="block rounded-lg px-3 py-2.5 text-sm font-medium text-[var(--foreground)] hover:bg-[var(--surface-hover)]"
+          >
+            Account settings
+          </Link>
 
           <button
             type="button"

@@ -19,6 +19,7 @@ const env = {
   OCTEWE_EMAIL_API_KEY: "synthetic-email-fixture",
   OCTEWE_EMAIL_FROM: "Octewe <auth@example.invalid>",
   OCTEWE_GOOGLE_AUTH_ENABLED: "false",
+  OCTEWE_STAGING_WORKSPACE_ENABLED: "true",
 };
 
 test("accepts the dedicated Netlify staging configuration", () => {
@@ -28,6 +29,16 @@ test("accepts the dedicated Netlify staging configuration", () => {
 });
 
 const rejected = {
+  "missing workspace flag": {
+    OCTEWE_STAGING_WORKSPACE_ENABLED: undefined
+  },
+  "disabled workspace flag": {
+    OCTEWE_STAGING_WORKSPACE_ENABLED: "false"
+  },
+  "invalid workspace flag": {
+    OCTEWE_STAGING_WORKSPACE_ENABLED: "yes"
+  },
+
   "other platform": { NETLIFY: "" },
   "other site": { SITE_NAME: "another-netlify-site" },
   "other branch": { BRANCH: "main" },

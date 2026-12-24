@@ -1,3 +1,5 @@
+import { isWorkspaceRestricted } from "@/lib/workspace-access-policy";
+
 import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { emailSessionStatus } from "@/lib/email-session";
@@ -25,7 +27,7 @@ export async function requireWorkspaceAccess() {
     }
 
     // Preserve the existing production prelaunch gate.
-    if (process.env.NODE_ENV === "production") {
+    if (isWorkspaceRestricted()) {
       return {
         user: null,
         response: NextResponse.json(

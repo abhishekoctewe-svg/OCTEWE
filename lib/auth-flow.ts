@@ -1,9 +1,11 @@
+import { isWorkspaceRestricted } from "@/lib/workspace-access-policy";
+
 const destinations = new Set([
-  "/dashboard", "/catalog-generator", "/shipping-optimizer",
+  "/dashboard", "/account-settings", "/catalog-generator", "/shipping-optimizer",
   "/ai-images", "/product-details", "/coming-soon",
 ]);
 
-export function authDestination(value: unknown, production = process.env.NODE_ENV === "production") {
+export function authDestination(value: unknown, production = isWorkspaceRestricted()) {
   if (production) return "/coming-soon";
   return typeof value === "string" && destinations.has(value) ? value : "/dashboard";
 }

@@ -4,7 +4,6 @@ import { type ClipboardEvent, type FormEvent, useEffect, useRef, useState } from
 import Image from "next/image";
 import Link from "next/link";
 import ThemeSwitcher from "@/components/theme-switcher";
-import { authDestination } from "@/lib/auth-flow";
 import styles from "./auth-form.module.css";
 
 type Mode = "login" | "signup" | "forgot" | "verify" | "reset" | "profile" | "expired";
@@ -168,7 +167,7 @@ function GoogleIcon() {
   </svg>;
 }
 
-export default function AuthForm({ mode, next = authDestination(undefined), initialError, initialMessage, initialName, maskedEmail, verificationPurpose, retrySeconds = 0, googleEnabled = false }: {
+export default function AuthForm({ mode, next = "/dashboard", initialError, initialMessage, initialName, maskedEmail, verificationPurpose, retrySeconds = 0, googleEnabled = false }: {
   mode: Mode;
   next?: string;
   initialError?: string;

@@ -1,3 +1,5 @@
+import { isWorkspaceRestricted } from "@/lib/workspace-access-policy";
+
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 import { authStepPath } from "@/lib/auth-flow";
@@ -56,7 +58,7 @@ export async function proxy(request: NextRequest) {
   }
 
   if (
-    process.env.NODE_ENV === "production" &&
+    isWorkspaceRestricted() &&
     request.nextUrl.pathname !== "/coming-soon"
   ) {
     const comingSoonUrl = request.nextUrl.clone();
@@ -72,6 +74,7 @@ export async function proxy(request: NextRequest) {
 export const config = {
   matcher: [
     "/dashboard/:path*",
+    "/account-settings/:path*",
     "/catalog-generator/:path*",
     "/shipping-optimizer/:path*",
     "/ai-images/:path*",

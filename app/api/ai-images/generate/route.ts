@@ -1,3 +1,4 @@
+import { generationKey } from "@/lib/workspace-access-policy";
 import { ApiRequestError, readLimitedBody } from "@/lib/api-request";
 import { enforceApiRateLimit } from "@/lib/api-rate-limit";
 import { requireWorkspaceAccess } from "@/lib/api-auth";
@@ -256,7 +257,7 @@ export async function POST(request: Request) {
   if (access.response) {
     return access.response;
   }
-  const apiKey = process.env.OPENAI_API_KEY?.trim();
+  const apiKey = generationKey();
   if (!apiKey) {
     return NextResponse.json({ success: false, error: unavailable }, { status: 503 });
   }
