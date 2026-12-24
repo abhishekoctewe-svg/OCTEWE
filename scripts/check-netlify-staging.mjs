@@ -1,20 +1,25 @@
 const stagingBranch = "staging-auth-netlify-20261219";
 const stagingRef = "suyasdiuwujyssndlrqq";
-const netlifyOrigin = /^https:\/\/[a-z0-9]+(?:-[a-z0-9]+)*\.netlify\.app$/;
+const stagingSupabaseUrl = `https://${stagingRef}.supabase.co`;
+const stagingSite = "octewe-auth-staging-20261219";
+const stagingOrigin = "https://staging.octewe.com";
 
 export function checkNetlifyStaging(env) {
   const issues = [];
 
-  if (env.NETLIFY !== "true" || env.CONTEXT !== "production" || env.BRANCH !== stagingBranch) {
+  if (env.NETLIFY !== "true" || env.SITE_NAME !== stagingSite || env.CONTEXT !== "production" ||
+      env.BRANCH !== stagingBranch || env.PULL_REQUEST === "true" || env.NETLIFY_PREVIEW_SERVER === "true") {
     issues.push("Build only the dedicated staging branch on the primary deploy of the private Netlify project.");
   }
-  if (env.OCTEWE_STAGING_SUPABASE_REF !== stagingRef ||
-      env.NEXT_PUBLIC_SUPABASE_URL !== `https://${stagingRef}.supabase.co`) {
+  if (env.NEXT_PUBLIC_SUPABASE_URL !== stagingSupabaseUrl ||
+      (env.OCTEWE_STAGING_SUPABASE_REF !== undefined && env.OCTEWE_STAGING_SUPABASE_REF !== stagingRef)) {
     issues.push("The Supabase project reference and API URL must match the approved staging project.");
   }
-  if (!netlifyOrigin.test(env.OCTEWE_AUTH_ORIGIN ?? "") ||
-      env.OCTEWE_AUTH_ORIGIN !== env.URL) {
-    issues.push("OCTEWE_AUTH_ORIGIN must exactly match the primary HTTPS netlify.app site URL.");
+  if (env.OCTEWE_AUTH_ORIGIN !== stagingOrigin || env.URL !== stagingOrigin) {
+    issues.push("OCTEWE_AUTH_ORIGIN and the Netlify primary URL must both match the approved HTTPS staging domain.");
+  }
+  if (env.NETLIFY_NEXT_PLUGIN_SKIP === "true") {
+    issues.push("The Netlify Next.js adapter must remain enabled.");
   }
   if (!/^sb_publishable_\S+$/.test(env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY ?? "")) {
     issues.push("NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY must be a staging publishable key.");
@@ -37,8 +42,29 @@ export function checkNetlifyStaging(env) {
   return issues;
 }
 
+export async function verifyStagingSupabaseKeys(env, request = fetch) {
+  // The Auth settings endpoint authenticates API keys at the gateway and returns no user records.
+  const labels = ["NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY", "SUPABASE_AUTH_LIMITER_KEY"];
+  const accepted = await Promise.all(labels.map(async (name) => {
+    try {
+      const response = await request(`${stagingSupabaseUrl}/auth/v1/settings`, {
+        headers: { apikey: env[name] },
+        redirect: "error",
+        signal: AbortSignal.timeout(5000),
+      });
+      await response.body?.cancel();
+      return response.status === 200;
+    } catch {
+      return false;
+    }
+  }));
+  return labels.filter((_, index) => !accepted[index])
+    .map((name) => `${name} could not be verified by the staging Supabase gateway.`);
+}
+
 if (import.meta.main) {
   const issues = checkNetlifyStaging(process.env);
+  if (!issues.length) issues.push(...await verifyStagingSupabaseKeys(process.env));
   if (issues.length) {
     issues.forEach((issue) => console.error(issue));
     process.exitCode = 1;
