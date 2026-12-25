@@ -197,7 +197,7 @@ export async function POST(request: NextRequest) {
 
     const status = await emailSessionStatus(supabase);
     if (status === "profile") return clearFlow(json({ next: authStepPath("profile", flow.next) }));
-    if (status === "verified") return clearFlow(json({ next: flow.next }));
+    if (status === "verified") return clearFlow(json({ next: authDestination(flow.next) }));
     return json({ error: unavailable }, 503);
   } catch {
     return json({ error: unavailable }, 503);

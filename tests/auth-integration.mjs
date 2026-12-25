@@ -212,7 +212,7 @@ try {
     await delay(250);
   }
   const endpoint = "/auth/session", signup = jar(), email = "new@example.invalid";
-  const fields = { action: "signup", email, fullName: "Fixture Seller", phone: "+12025550110", password: "fixture signup password", confirmPassword: "fixture signup password" };
+  const fields = { action: "signup", next: "/coming-soon", email, fullName: "Fixture Seller", phone: "+12025550110", password: "fixture signup password", confirmPassword: "fixture signup password" };
   assert.equal((await signup(endpoint, fields, "https://untrusted.invalid")).status, 403);
   assert.equal((await signup(endpoint, { ...fields, phone: "123" })).status, 400);
   assert.equal((await signup(endpoint, { ...fields, confirmPassword: "wrong" })).status, 400);
@@ -225,7 +225,7 @@ try {
   assert.equal((await signup(endpoint, { action: "resend" })).status, 429);
   assert.match((await signup("/dashboard")).location, /\/login/);
   const signupCode = nativeCodes.get("signup" + email).code;
-  assert.equal((await signup(endpoint, { action: "verify", code: signupCode })).body.next, dev ? "/dashboard" : "/coming-soon");
+  assert.equal((await signup(endpoint, { action: "verify", code: signupCode })).body.next, "/dashboard");
   assert.equal((await signup("/coming-soon")).status, 200);
   assert.equal((await signup(endpoint, { action: "verify", code: signupCode })).status, 400);
 
@@ -260,7 +260,13 @@ try {
   assert.equal((await other(endpoint, { action: "verify", code: current })).status, 401);
   // The mock resets only the application-wide attempt bucket between independent scenarios.
   throttles.delete("verify" + createHmac("sha256", hmac).update("email:" + legacy.user.email).digest("hex"));
-  assert.equal((await login(endpoint, { action: "verify", code: current })).body.next, dev ? "/dashboard" : "/coming-soon");
+  assert.equal((await login(endpoint, { action: "verify", code: current })).body.next, "/dashboard");
+  const dashboard = await login("/dashboard");
+  if (dev) assert.equal(dashboard.status, 200);
+  else {
+    assert.equal(dashboard.status, 307);
+    assert.equal(new URL(dashboard.location, app).pathname, "/coming-soon");
+  }
   const missingImageKey = await login("/api/ai-images/generate", {});
   assert.equal(missingImageKey.status, dev ? 503 : 403);
   if (dev) {
